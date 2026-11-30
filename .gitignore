@@ -85,3 +85,7 @@ k8s-jobs/
 # Root feature arrays overwritten by EVERY WreckingCrew run — the copy that
 # matches a given mp3 is the paired Uploads/<stem>.npy (kept locally, not in git).
 /bwv*_features_array.npy
+
+# built by concert_people.py / concert_orchestra.py; copied to the PVC by scp for a render
+Alcorcon_Orchestra.blend
+Orchestra_People.blend
