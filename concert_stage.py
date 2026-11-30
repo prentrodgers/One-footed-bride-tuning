@@ -61,6 +61,11 @@ VOICES = {
 # player, 8 and up the stage-left one. voice -> (stage right player, stage left player)
 SPLIT = {5: ("Marimba 2", "Marimba"), 1: ("Finger Piano 2", "Finger Piano")}
 PAN_COL, PAN_SPLIT = 7, 8
+# Sections with more than one desk (concert_orchestra.py's stage; a stage without the second desk plays as
+# before): the desks share the first player's part, see share_part.
+SECTIONS = {"Violin": ["Violin", "Violin 2"], "Cello": ["Cello", "Cello 2"], "Flute": ["Flute", "Flute 2"],
+            "Trumpet": ["Trumpet", "Trumpet 2"], "Oboe": ["Oboe", "Oboe 2"], "Clarinet": ["Clarinet", "Clarinet 2"],
+            "Bassoon": ["Bassoon", "Bassoon 2"]}
 VOICE_NAMES = {6: "xylophone", 8: "harp", 21: "Super Slinky", 22: "long string", 23: "original string",
                28: "triangle wave"}
 
@@ -79,6 +84,10 @@ PLAYER_CAMS = {
     "Bassoon": ["Cam 23 Bassoon Close", "Cam 15 Bassoon & Clarinet (riser)"],
     "Trumpet": ["Cam 22 Trumpet Hands", "Cam 9 Trumpet & Trombone (riser)"], "Trombone": ["Cam 27 Trombone", "Cam 9 Trumpet & Trombone (riser)"],
     "Tuba": ["Cam 14 Tuba Close", "Cam 24 Tuba Side"], "French Horn": ["Cam 26 French Horn"],
+    "Violin 2": ["Cam 75 Violin 2 Close"], "Cello 2": ["Cam 76 Cello 2 Close"],
+    "Flute 2": ["Cam 77 Flute 2 (second row)"], "Trumpet 2": ["Cam 78 Trumpet 2 Hands"],
+    "Oboe 2": ["Cam 81 Oboe 2 Player", "Cam 82 Oboe 2 Keys"], "Clarinet 2": ["Cam 85 Clarinet 2"],
+    "Bassoon 2": ["Cam 83 Bassoon 2 Close"],
     "Piano": ["Cam 66 Piano Keys (along the keyboard)", "Cam 62 Piano Over the Shoulder", "Cam 60 Piano Full (lid side)",
               "Cam 63 Piano Face", "Cam 61 Piano Hands (treble end)", "Cam 67 Piano Keys from the Left",
               "Cam 68 Piano Hands from Above"],      # as concert_piano.PLAYER_CAMS (the .blend's ensemble_json wins)
@@ -92,6 +101,9 @@ SPECIAL_LIGHT = {  # player -> spotlight object
     "Trombone": "Special 15 Trombone", "Vibraphone": "Special 16 Vibraphone",
     "Marimba 2": "Special 17 Marimba 2", "Finger Piano 2": "Special 18 Finger Piano 2",
     "Piano": "Special 19 Piano",
+    "Violin 2": "Special 20 Violin 2", "Cello 2": "Special 21 Cello 2", "Flute 2": "Special 22 Flute 2",
+    "Trumpet 2": "Special 23 Trumpet 2", "Oboe 2": "Special 24 Oboe 2", "Clarinet 2": "Special 25 Clarinet 2",
+    "Bassoon 2": "Special 26 Bassoon 2",
 }
 
 
@@ -124,12 +136,37 @@ def load_notes(npy, tempo):
         ns.sort(key=lambda n: (n["t0"], n["midi"]))
         for n in ns:
             n["lvl"] = n["vol"] / vmax[player] if vmax[player] > 0 else 1.0
+    for first, desks in SECTIONS.items():
+        desks = [d for d in desks if d in cp.PLAYERS]
+        if first in per and len(desks) > 1:
+            for d, ns in zip(desks, share_part(per[first], len(desks))):
+                per[d] = ns
     for v, c in sorted(unmapped.items()):
         print(f"[concert] voice {v} ({VOICE_NAMES.get(v, '?')}): {c} notes not shown on stage")
     for player in sorted(per):
         ns = per[player]
         print(f"[concert] {player:18s} {len(ns):5d} notes  MIDI {min(n['midi'] for n in ns)}-{max(n['midi'] for n in ns)}")
     return per
+
+
+def share_part(notes, n):
+    """One part among a section's n desks, each playing one note at a time: of the notes starting together
+    the highest goes to the first free desk, the next to the second (divisi); with fewer new notes than
+    free desks the others double them (unison). A desk still holding a note keeps it. Notes beyond the
+    desks are not shown, as a single player never showed them."""
+    out, busy, i = [[] for _ in range(n)], [-1e9] * n, 0
+    notes = sorted(notes, key=lambda x: (x["t0"], -x["midi"]))
+    while i < len(notes):
+        j = i
+        while j < len(notes) and notes[j]["t0"] - notes[i]["t0"] < 0.02:
+            j += 1
+        group, t0 = notes[i:j], notes[i]["t0"]
+        free = [d for d in range(n) if busy[d] <= t0 + 0.02] or [min(range(n), key=busy.__getitem__)]
+        for q, d in enumerate(free):
+            nt = dict(group[q % len(group)])
+            out[d].append(nt); busy[d] = nt["t1"]
+        i = j
+    return out
 
 
 def sounding(ns, t):
@@ -973,7 +1010,7 @@ class BowedPlayer:
         """{id(note): (string, semitones above the open string, finger or None, position)} for every note:
         a Viterbi pass over the part's onsets (chords: their top note), then each chord's other notes on
         other strings within the same hand position."""
-        fmap = FINGER_OF["cello" if self.key == "Cello" else "violin"]
+        fmap = FINGER_OF["cello" if cp.kind(self.key) == "Cello" else "violin"]
         pmax, C = POS_MAX[self.key], FING_COST
         groups = []
         for n in sorted(self.notes, key=lambda n: (n["t0"], -n["midi"])):
@@ -1093,8 +1130,8 @@ class BowedPlayer:
         a = self.assign.get(id(max(ref, key=lambda n: n["midi"]))) if ref else None
         if a is not None:
             L = SCALE_LEN[self.key]
-            fb = 0.270 * L / 0.328 if self.key != "Cello" else 0.58
-            spots = [min(fb, stop_distance(L, a[3] + o)) for o in HAND_SPOTS["cello" if self.key == "Cello" else "violin"]]
+            fb = 0.270 * L / 0.328 if cp.kind(self.key) != "Cello" else 0.58
+            spots = [min(fb, stop_distance(L, a[3] + o)) for o in HAND_SPOTS["cello" if cp.kind(self.key) == "Cello" else "violin"]]
             st["hand_d"] = sum(spots) / 4
             st["shift"] = max(0.0, spots[0] - stop_distance(L, FIRST_POS))
             stops = [(spots[i], a[0], 0.012) for i in range(4)]
@@ -1262,8 +1299,37 @@ class Breathing:
 
 
 class WindPlayer(Breathing):
+    # A brief accented note shows: the bell swings up for it (the flute's foot), cp.BELL_LIFT degrees at
+    # full strength. Brief: no longer than ACCENT_BRIEF s. Accented: at least ACCENT_LEVEL of the loudest
+    # note the player has within ACCENT_NEAR s of it (the level follows the piece's dynamics, so a share
+    # of the whole piece's loudest would leave the quiet passages without a gesture). At most one every
+    # ACCENT_EVERY s, so a run of short notes is one gesture, not a tremor. The swing starts ACCENT_LEAD s
+    # before the note, peaks on it and settles over ACCENT_FALL s.
+    ACCENT_BRIEF, ACCENT_LEVEL, ACCENT_NEAR, ACCENT_EVERY, ACCENT_LEAD, ACCENT_FALL = 0.40, 0.6, 5.0, 1.5, 0.14, 0.50
+
     def __init__(self, key, notes):
         self.key = key; self.notes = notes
+        self.accents, last = [], -9.0
+        ns = sorted(notes, key=lambda n: n["t0"])
+        for n in ns:
+            if n["dur"] > self.ACCENT_BRIEF or n["t0"] - last < self.ACCENT_EVERY:
+                continue
+            top = max(m["lvl"] for m in ns if abs(m["t0"] - n["t0"]) <= self.ACCENT_NEAR)
+            rel = n["lvl"] / top if top > 0 else 1.0
+            if rel >= self.ACCENT_LEVEL:
+                self.accents.append((n["t0"], 0.6 + 0.4 * (rel - self.ACCENT_LEVEL) / (1 - self.ACCENT_LEVEL)))
+                last = n["t0"]
+        self._at = [a[0] for a in self.accents]
+
+    def bell(self, t):
+        i = bisect.bisect_right(self._at, t + self.ACCENT_LEAD) - 1
+        if i < 0:
+            return 0.0
+        t0, strength = self.accents[i]
+        ss = lambda x: 0.0 if x <= 0 else 1.0 if x >= 1 else x * x * (3 - 2 * x)
+        up = ss((t - (t0 - self.ACCENT_LEAD)) / (self.ACCENT_LEAD + 0.03))
+        down = ss((t - (t0 + 0.06)) / self.ACCENT_FALL)
+        return strength * up * (1.0 - down)
 
     def state(self, t):
         cur = sounding(self.notes, t)
@@ -1317,17 +1383,21 @@ class BrassPlayer(Breathing):
 
 
 def make_player(key, notes):
-    if key == "Piano":
+    return _make_player(cp.kind(key), key, notes)
+
+
+def _make_player(kind, key, notes):
+    if kind == "Piano":
         return PianoPlayer(key, notes)
-    if key in ("Marimba", "Marimba 2", "Vibraphone"):
+    if kind in ("Marimba", "Marimba 2", "Vibraphone"):
         return MalletPlayer(key, notes)
-    if key in ("Finger Piano", "Finger Piano 2", "Bass Finger Piano"):
+    if kind in ("Finger Piano", "Finger Piano 2", "Bass Finger Piano"):
         return FingerPianoPlayer(key, notes)
-    if key in ("Violin", "Viola", "Cello"):
+    if kind in ("Violin", "Viola", "Cello"):
         return BowedPlayer(key, notes)
-    if key == "Baritone Flying V":
+    if kind == "Baritone Flying V":
         return GuitarPlayer(notes)
-    if key in ("Flute", "Clarinet", "Oboe", "Bassoon"):
+    if kind in ("Flute", "Clarinet", "Oboe", "Bassoon"):
         return WindPlayer(key, notes)
     return BrassPlayer(key, notes)
 
@@ -1904,6 +1974,9 @@ def apply_ensemble():
     print(f"[concert] ensemble stage: {', '.join(cast)}; cameras {sorted(cc.GROUP_CAMS)}")
 
 
+cp.alias_tables(globals())
+
+
 class Performance:
     """Everything needed to put the stage into the state of one moment of a piece. Used by the farm render
     (main, below) and by concert_preview.py, so the Blender viewport shows exactly what gets rendered."""
@@ -1963,6 +2036,8 @@ class Performance:
             st = pl.state(tm) if pl else None
             if isinstance(pl, Breathing):
                 st = dict(st or {}); st["breath"] = pl.breath(tm); st["lower"] = pl.lowered(tm)
+                if isinstance(pl, WindPlayer):
+                    st["bell"] = pl.bell(tm)
             if 0 <= tm < self.duration:                       # heads still during the title cards
                 st = dict(st or {})
                 st["head"] = self.heads.angles(key, tm, st.get("lower", 1.0) if isinstance(pl, Breathing) else 1.0)
@@ -1986,6 +2061,9 @@ class Performance:
             if self.title and self.title.showing(t) and not self.fixed_camera:
                 cam = cc.TITLE_CAM
             scene.camera = bpy.data.objects[cam]
+        if not self.recital and scene.camera is not None:     # a camera that stands where the audience's picture
+            import concert_audience as ca                     # was taken sees the picture itself (as in a recital)
+            ca.show(scene.camera.name, bpy.data.objects["Stage Controls"].get("house", 1.0))
 
     def restore(self):
         """Back to the rest pose, lights at level 1, cameras home, title hidden (for saving the .blend)."""

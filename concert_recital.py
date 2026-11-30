@@ -207,8 +207,20 @@ def audience(M, C):
     return count
 
 
+def stage_cams():
+    """A stage with its own house cameras ("Stage Controls" recital_cams_json: {"still": ..., "pan": ...} as
+    STILL_CAMS and PAN_CAMS, written by concert_orchestra.py, where the shots frame an orchestra and not a
+    pianist) uses them, under the same camera names."""
+    raw = bpy.data.objects["Stage Controls"].get("recital_cams_json")
+    if raw:
+        d = json.loads(raw)
+        STILL_CAMS.update(d.get("still", {}))
+        PAN_CAMS.update(d.get("pan", {}))
+
+
 def cameras():
     import concert_cameras as cc
+    stage_cams()
     for name, (loc, tgt, lens) in STILL_CAMS.items():
         cam, t = cc._camera(name, lens)
         cam.location, t.location = loc, tgt
@@ -278,6 +290,7 @@ class Recital:
         self.bows = spec["applause"][-1][0] if len(spec["applause"]) > 1 else self.end
         self.pans = {}                                        # shot start -> (pan camera, end of the shot)
         self.ctrl = bpy.data.objects["Stage Controls"]
+        stage_cams()
         self._title_setup()
 
     @classmethod
@@ -337,7 +350,9 @@ class Recital:
                 openness = 1.0 - (t - c0) / (c1 - c0)
         set_curtain(max(0.0, min(1.0, openness)))
         self.ctrl["house"] = self.house(t)
-        self._place_pans(t, shots)
+        cur = self._place_pans(t, shots)
+        import concert_audience as ca                        # the house as a picture, for the cameras on the stage
+        ca.show(cur, self.ctrl["house"])
 
     def house(self, t):
         o0, o1 = self.curtain_open
@@ -361,12 +376,15 @@ class Recital:
                 continue
             u = _ease((t - t0) / max(0.1, t1 - t0)) if name == cur else 0.0
             tgt.location = Vector(a).lerp(Vector(b), u)
+        return cur
 
     def restore(self):
         """Curtain open, house at 1, pans home, the title hidden and back on the backdrop (for saving)."""
         import concert_cameras as cc
         set_curtain(1.0)
         self.ctrl["house"] = 1.0
+        import concert_audience as ca
+        ca.show(None)
         self.fade.outputs[0].default_value = 0.0
         for ob in self.title_obs.values():
             if ob:

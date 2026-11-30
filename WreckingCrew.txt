@@ -26708,6 +26708,10 @@ Here's the combined chart, in WTC order. The first three columns are each note's
       Try one:
             python WreckingCrew.py --chorale_list bwv342 --numpy_dir Archive/placed/best-tunings --cent_file_partial='-opt.npy' --density_level 3 --ap 2 --articulate_gain 0.1,0.5 --rondo_section_a 0 48 --rondo_insert_a_after 91 143 235  
             python WreckingCrew.py --chorale_list bwv343 --numpy_dir Archive/placed/best-tunings --cent_file_partial='-opt.npy' --density_level 2 --ap 3 --articulate_gain 0.1,0.5 --rondo_section_a 0 48 --rondo_insert_a_after 95 143   
+      Try this one for bwv343: Uploads/b343p_t1_d01_08_t060_lm19_r1.38.mp3 Archive/placed/t1_r1.375_lm19
+      Uploads/b343p_t1_d01_08_t060_lm19_r1.38.mp3
+            python WreckingCrew.py --chorale_list bwv343 --numpy_dir Archive/placed/t1_r1.375_lm19 --cent_file_partial='-opt.npy' --density_level 2 --ap 3 --articulate_gain 0.1,0.5 --rondo_section_a 0 48 --rondo_insert_a_after 95 143   
+
             python WreckingCrew.py --numpy_dir Archive/placed/best-tunings --cent_file_partial='-opt.npy' --articulate_gain 0.1,0.5 --chorale_list bwv344 --density_level 4 --ap 3 --rondo_section_a 0 48 --rondo_insert_a_after 95 143 191
             python WreckingCrew.py --numpy_dir Archive/placed/best-tunings --cent_file_partial='-opt.npy' --articulate_gain 0.1,0.5 --chorale_list bwv345 --density_level 1 --ap 4 --rondo_section_a 0 32 --rondo_insert_a_after 63 95 127
             python WreckingCrew.py --numpy_dir Archive/placed/best-tunings --cent_file_partial='-opt.npy' --articulate_gain 0.1,0.5 --chorale_list bwv346 --density_level 3 --ap 2 --rondo_section_a 0 32 --rondo_insert_a_after 75 123 143 159 175 191 --speed 1.325
@@ -26715,20 +26719,99 @@ Here's the combined chart, in WTC order. The first three columns are each note's
             python WreckingCrew.py --numpy_dir Archive/placed/best-tunings --cent_file_partial='-opt.npy' --articulate_gain 0.1,0.5 --chorale_list bwv348 --density_level 2 --ap 4 --rondo_section_a 0 32 --rondo_insert_a_after 63 95 127 159 --speed 1.25
             python WreckingCrew.py --numpy_dir Archive/placed/best-tunings --cent_file_partial='-opt.npy' --articulate_gain 0.1,0.5 --chorale_list bwv349 --density_level 0 --ap 3 --rondo_section_a 0 48 --rondo_insert_a_after 95 143 159 --speed 1.0
             python WreckingCrew.py --numpy_dir Archive/placed/best-tunings --cent_file_partial='-opt.npy' --articulate_gain 0.1,0.5 --chorale_list bwv350 --density_level 1 --ap 2 --rondo_section_a 0 48 --rondo_insert_a_after 95 143 191 --speed 1.25
+      This is one of the bad boys:
             python WreckingCrew.py --numpy_dir Archive/placed/best-tunings --cent_file_partial='-opt.npy' --articulate_gain 0.1,0.5 --chorale_list bwv351 --density_level 2 --ap 2 --rondo_section_a 0 32 --rondo_insert_a_after 63 95 111 --speed 1.0
+      Try this: bwv351 Archive/placed/t1_r1.25_lm19/bwv351-opt.npy
+            python WreckingCrew.py --numpy_dir Archive/placed/t1_r1.25_lm19 --cent_file_partial='-opt.npy' --articulate_gain 0.1,0.5 --chorale_list bwv351 --density_level 2 --ap 2 --rondo_section_a 0 32 --rondo_insert_a_after 63 95 111 --speed 1.0
+
             python WreckingCrew.py --numpy_dir Archive/placed/best-tunings --cent_file_partial='-opt.npy' --articulate_gain 0.1,0.5 --chorale_list bwv352 --density_level 4 --ap 1 --rondo_section_a 0 32 --rondo_insert_a_after 63 95 127 159 --speed 1.0
             python WreckingCrew.py --numpy_dir Archive/placed/best-tunings --cent_file_partial='-opt.npy' --articulate_gain 0.1,0.5 --chorale_list bwv353 --density_level 5 --ap 1 --rondo_section_a 0 40 --rondo_insert_a_after 79 119 159 191 --speed 1.0
       Then render the octet:
             for c in bwv{342..353} ; do python WreckingCrew_v2.py --chorale $c --ensemble ensembles/bwv262-octet.yaml --numpy_dir Archive/placed/best-tunings --letter q1 ; done
       Claude suggests that 343 and 351 are the bad boys. That's when we added a spring to the tuning. 351 is super weird.
+      Compare the results for placed vs straw-man. They are the polished vs the rough tunings. How does that affect the scores. Look first at the bad boys. 
+            for bw in bwv343 bwv351 ; do echo $bw ; for sp in straw-man placed ; do echo $sp ; python select_best_and_render.py --numpy_dir_root Archive/$sp --chorale_list $bw --suffix="-opt.npy" --sort_by best | grep Chorale -A7 ; done ; done
+      Better comparison is like cell for like cell (). This one sorts by cell name.
+            for bw in bwv343 bwv351; do echo "== $bw   cell  tree  ChordAvg High% Bent Bend GapSum"
+  for sp in straw-man placed; do
+    python select_best_and_render.py --numpy_dir_root Archive/$sp --chorale_list $bw --suffix=-opt.npy --sort_by best --top_gaps 0 \
+      | grep -E '^  t[0-9]' | sed "s/^ */$sp /"
+  done | sort -s -k2,2 | awk '{printf "%-16s %-10s %6s %5s %4s %5s %5s\n", $2, $1, $7, $9, $10, $11, $14}'
+done
+                  == bwv343   
+                  cell              tree    ChordAvg High% Bent Bend GapSum
+                  t1_r1.25_lm17    straw-man    55.2   4.1    0   0.0   118
+                  t1_r1.25_lm17    placed       56.6   5.0   15  69.2     0
+                  t1_r1.25_lm19    straw-man    55.6   4.0    0   0.0   103
+                  t1_r1.25_lm19    placed       58.8   6.8   15  63.6     0
+                  t1_r1.375_lm17   straw-man    55.9   4.6    0   0.0    85
+                  t1_r1.375_lm17   placed       57.4   5.4   12  52.6     0
+                  t1_r1.375_lm19   straw-man    55.8   4.6    0   0.0    39
+                  t1_r1.375_lm19   placed       57.5   5.6    8  34.8     0
+                  == bwv351   
+                  cell              tree    ChordAvg High% Bent Bend GapSum
+                  t1_r1.25_lm17    straw-man    63.4   9.5    0   0.0    54
+                  t1_r1.25_lm17    placed       63.6   9.8   11  30.8     0
+                  t1_r1.25_lm19    straw-man    63.4  10.1    0   0.0    39
+                  t1_r1.25_lm19    placed       63.4  10.3    9  26.9     0
+                  t1_r1.375_lm17   straw-man    62.2   9.3    0   0.0   121
+                  t1_r1.375_lm17   placed       61.4   8.7   14  50.5     0
+                  t1_r1.375_lm19   straw-man    61.9   7.9    0   0.0    65
+                  t1_r1.375_lm19   placed       63.8   9.8   11  38.9     0
+      This one sorts on best:
+for bw in bwv343 bwv351; do echo "== $bw"
+  printf "%4s  %-16s %-10s %8s %5s %4s %5s %6s\n" rank cell tree ChordAvg High% Bent Bend GapSum
+  for sp in straw-man placed; do
+    python select_best_and_render.py --numpy_dir_root Archive/$sp --chorale_list $bw --suffix=-opt.npy --sort_by best --top_gaps 0 \
+      | grep -E '^  t[0-9]' | awk -v sp=$sp '{print NR, sp, $0}'
+  done | sort -s -n -k1,1 | head -10 | sort -k4,4n | awk '{printf "%4s  %-16s %-10s %8s %5s %4s %5s %6s\n", $1, $3, $2, $8, $10, $11, $12, $15}'
+done
+                  == bwv343
+                  rank  cell          tree       ChordAvg High% Bent  Bend GapSum
+                  1  t1_r1.375_lm19   straw-man      55.8   4.6    0   0.0     39
+                  1  t3_r1.25_lm19    placed         56.2   5.0    7  18.8      0
+                  2  t2_r1.25_lm19    straw-man      56.2   5.1    0   0.0     40
+                  2  t3_r1.375_lm19   placed         56.3   4.8    5  19.5      0
+                  3  t3_r1.25_lm19    straw-man      55.2   4.3    0   0.0     57
+                  3  t3_r1.625_lm19   placed         57.2   5.1    5  21.3      0
+                  4  t1_r1.625_lm19   straw-man      55.9   5.0    0   0.0     60
+                  4  t3_r1.625_lm17   placed         56.0   4.3    9  26.0      0
+                  5  t1_r1.50_lm19    straw-man      55.6   4.0    0   0.0     65
+                  5  t2_r1.50_lm17    placed         57.3   6.1    7  27.2      0
+                  == bwv351
+                  rank  cell          tree       ChordAvg High% Bent  Bend GapSum
+                  1  t1_r1.50_lm19    straw-man      63.8   9.5    0   0.0     36
+                  1  t3_r1.625_lm19   placed         60.1   8.3   11  24.2      0
+                  2  t1_r1.25_lm19    straw-man      63.4  10.1    0   0.0     39
+                  2  t3_r1.25_lm19    placed         61.7   8.1   10  24.3      0
+                  3  t1_r1.25_lm17    straw-man      63.4   9.5    0   0.0     54
+                  3  t3_r1.50_lm19    placed         59.7   7.7    9  24.4      0
+                  4  t1_r1.625_lm19   straw-man      62.6   8.7    0   0.0     55
+                  4  t3_r1.375_lm19   placed         59.2   6.6    9  25.0      0
+                  5  t1_r1.375_lm19   straw-man      61.9   7.9    0   0.0     65
+                  5  t1_r1.25_lm19    placed         63.4  10.3    9  26.9      0
 
+      Claude says to run this comparison and listen:
+            python WreckingCrew_v2.py --chorale bwv343 --numpy_dir Archive/straw-man/t1_r1.375_lm19 --letter s --ensemble ensembles/bwv262-octet.yaml 
+            python WreckingCrew_v2.py --chorale bwv343 --numpy_dir Archive/placed/t1_r1.375_lm19 --letter p --ensemble ensembles/bwv262-octet.yaml 
+            python WreckingCrew_v2.py --chorale bwv351 --numpy_dir Archive/straw-man/t1_r1.25_lm19 --letter s --ensemble ensembles/bwv262-octet.yaml 
+            python WreckingCrew_v2.py --chorale bwv351 --numpy_dir Archive/placed/t1_r1.25_lm19 --letter p --ensemble ensembles/bwv262-octet.yaml 
+      I prefered the ones in placed, so I replaced what was in the Dropbox Dm-342-353 directory. 
+
+            python WreckingCrew.py --numpy_dir Archive/placed/t1_r1.25_lm19 --cent_file_partial='-opt.npy' --articulate_gain 0.1,0.5 --chorale_list bwv351 --density_level 2 --ap 2 --rondo_section_a 0 32 --rondo_insert_a_after 63 95 111 --speed 1.0
+            python WreckingCrew.py --chorale_list bwv343 --numpy_dir Archive/placed/t1_r1.375_lm19 --cent_file_partial='-opt.npy' --density_level 2 --ap 3 --articulate_gain 0.1,0.5 --rondo_section_a 0 48 --rondo_insert_a_after 95 143   
 _______________________
-11/24/26 Get fable to work:
+
+11/25/26 Get fable to work:
       _________________________
       Next video step, back to the full orchestra, what would you ask for:
-      1. More musicians closer together without overlaps. Start with more 2 string instruments, then 1 more winds and brass instruments and players if they fit.
+      1. More musicians closer together without overlaps. Start with more string instruments, then more winds and brass instruments and players if they fit.
       2. Better faces, better fingers, better clothes.
       3. Set the stage the Teatro Alcorcon like the piano recital.
       4. Make the audience once, much more varied, and use it whenever you pan to them. Premade offline. Like using AI model to create the audience jpeg. Since it doesn't move, this should work.
       4. Boost the convolution level, externalize the value to use. Explain the slap back effect from the rear wall. Is it brick? What material are the walls? Done.
       5. The brief woodwind accent to 0.6 I’d like to have the video indicate that the clarinet or the oboe or flute is playing a brief accent note if it’s brief and it’s accent, I want them to raise the bell of their instruments to indicate that they’re playing the accented note.
+
+___________________
+11/29/26 Time to dig into those recommendations from 11/25
+      Use bwv347 - this one on fs1 Uploads/b347a_df3_t2_d03_07_t080_ap2_lm19_r1.62.mp3

@@ -44,7 +44,37 @@ PLAYERS = {
     "Marimba 2": (16, 0.07, 0.04), "Finger Piano 2": (17, 0.10, 0.08),
     # the grand piano (concert_piano.py): seated side-on to the house, facing the layout's "facing"
     "Piano": (18, 0.08, 0.10),
+    # second desks (concert_orchestra.py): copies of a player's rig, sharing that player's part
+    # (concert_stage.SECTIONS). KIND, below, says whose copy each is.
+    "Violin 2": (19, 0.0, 0.04), "Cello 2": (20, 0.12, 0.15), "Flute 2": (21, 0.0, 0.04), "Trumpet 2": (22, 0.0, 0.04),
+    "Oboe 2": (23, 0.0, 0.04), "Clarinet 2": (24, 0.0, 0.04), "Bassoon 2": (25, 0.02, 0.20),
 }
+# A second desk -> the player it copies. Every table in these modules that is keyed by player (a dict, a
+# set or a tuple of names) gets the copy's name beside the original's by alias_tables(), so a second desk
+# is built, posed and filmed by the code written for the first; kind(key) is for the few places that
+# compare a name outright.
+KIND = {"Violin 2": "Violin", "Cello 2": "Cello", "Flute 2": "Flute", "Trumpet 2": "Trumpet",
+        "Oboe 2": "Oboe", "Clarinet 2": "Clarinet", "Bassoon 2": "Bassoon"}
+NO_ALIAS = {"PLAYERS", "KIND", "HANDS", "LAYOUT", "PLAYER_CAMS", "SPECIAL_LIGHT", "STYLES", "SECTIONS"}
+
+
+def kind(key):
+    return KIND.get(key, key)
+
+
+def alias_tables(ns):
+    """Give every player-keyed dict, set and tuple of names in the namespace `ns` (a module's globals)
+    an entry for each second desk, the same as the player it copies."""
+    for name, val in list(ns.items()):
+        if name in NO_ALIAS or name.startswith("__"):
+            continue
+        for dst, src in KIND.items():
+            if isinstance(val, dict) and src in val and dst not in val:
+                val[dst] = val[src]
+            elif isinstance(val, set) and src in val:
+                val.add(dst)
+            elif isinstance(val, tuple) and src in val and dst not in val and all(isinstance(x, str) for x in val):
+                val = ns[name] = val + (dst,)
 
 
 def load_layout():
@@ -437,6 +467,7 @@ def build_puppet(key):
 
 # ─────────────────────────────── stepping legs (standing mallet players) ───────────────────────────────
 STEPPERS = {"Marimba", "Marimba 2", "Vibraphone"}
+_FEET = {}                            # a stepping player's ankles at the last pose (for concert_people)
 THIGH, SHIN = 0.44, 0.44
 TORSO_H = 0.50                        # pelvis to shoulders: the lever the upper body leans on
 _LEG_PARTS = [("thigh", "cyl", 2, 0.080, 0.060 / 0.080), ("knee", "sph", 2, 0.060, 1),
@@ -502,9 +533,11 @@ def pose_stepper(key, st):
         body.matrix_world = Mb
     Rb = Matrix((-l, f, UP)).transposed().to_4x4()
     g = lambda side, part: bpy.data.objects[f"{body_name(key)} {side} {part}"]
+    feet = _FEET.setdefault(key, {})
     for side, sg in (("L", 1), ("R", -1)):
         hip = pel + l * sg * 0.095
         foot = p + l * (sg * 0.135 + stance[side][0]) + f * 0.02 + UP * (0.09 + stance[side][1])
+        feet[side] = foot.copy()
         K, A = _ik2(hip, foot, f, THIGH, SHIN)
         _seg(g(side, "thigh"), hip, K); _ball(g(side, "knee"), K); _seg(g(side, "shin"), K, A)
         cuff = g(side, "cuff")
@@ -553,7 +586,7 @@ def _wrist_for(S, spec):
     return kc + ((S - kc).normalized() - UP * 0.45).normalized() * 0.085
 
 
-def pose_arm(pup, side, S, spec, pole):
+def pose_arm(pup, side, S, spec, pole, rec=None):
     W = _wrist_for(S, spec)
     over = (W - S).length - (UA + FA - 0.005)
     if over > 0:                             # reaching: the shoulder comes forward a little first
@@ -598,6 +631,9 @@ def pose_arm(pup, side, S, spec, pole):
     # (fingers reaching over a fingerboard), where bending toward n alone picked a random plane.
     bend = n - pd
     back = -n                                                # the back of the hand
+    if rec is not None:                                      # the solution, for a person laid over the puppet
+        rec.update(S=S.copy(), E=Vector(E), W=W.copy(), kc=kc.copy(), tips=[t.copy() for t in tips], thumb=th.copy(),
+                   n=n.copy(), pd=pd.copy(), ac=ac.copy())   # (concert_people.HumanPlayer)
     if shaped:                                               # x across (thumb at -x), y the back, z wrist -> knuckles
         xa = ac - ac.dot(back) * back
         xa.normalize()
@@ -826,6 +862,7 @@ _live_cache = {}
 
 def _live_spec(key):
     """-> (strings [(nut point, bridge point, radius, material)], press(x, i) depth at a stop x)."""
+    key = kind(key)
     if key in ("Violin", "Viola", "Cello"):
         G = _cello_geo() if key == "Cello" else _violin_geo()
         radii = [0.00072, 0.00056, 0.00046, 0.00037] if key == "Cello" else [0.00040, 0.00037, 0.00032, 0.00013]
@@ -1126,10 +1163,9 @@ def hands_viola(state=None):
     return hands_violin(state, key="Viola")
 
 
-def hands_cello(state=None):
+def hands_cello(state=None, key="Cello"):
     st = state or {}
     G = _cello_geo()
-    key = "Cello"
     mw, M = _M(key)
     R3 = mw.to_3x3()
     Zc = (R3 @ Vector((0, 0, 1))).normalized(); Yc = (R3 @ Vector((0, 1, 0))).normalized()
@@ -1153,7 +1189,7 @@ def hands_cello(state=None):
     along = Yc if Yc.dot(right) > 0 else -Yc
     along = (along - UP * 0.15 + Zc * (bow_string - 1.5) * 0.12).normalized()
     frog = contact + along * reachable_frog_dist(key, contact, along, st.get("frog_dist", 0.30))
-    pose_bow("Cello Bow", frog, along, Zc)
+    pose_bow(f"{key} Bow", frog, along, Zc)
     rh = bow_grip(frog, along, Zc, f)
     return {"L": lh, "R": rh}, {"L": l * 1.0 - UP * 0.25, "R": -UP + right * 0.7}
 
@@ -1603,9 +1639,8 @@ def hands_vibraphone(state=None):
 
 
 # ---- woodwinds: fingers on the keys; state {"lifts": {"L": [4], "R": [4]}} metres above the key ----
-def hands_flute(state=None):
+def hands_flute(state=None, key="Flute"):
     st = state or {}
-    key = "Flute"
     mw, M = _M(key)
     R0 = 0.0095
     kx = lambda n: 0.06 + 0.61 * 2 ** (-n / 12)
@@ -1635,9 +1670,8 @@ def hands_flute(state=None):
     return {"L": lh, "R": rh}, {"L": -UP * 0.6 + f * 1.0 + l * 0.3, "R": -UP - l * 0.9 + f * 0.1}
 
 
-def hands_clarinet(state=None):
+def hands_clarinet(state=None, key="Clarinet"):
     st = state or {}
-    key = "Clarinet"
     mw, M = _M(key)
     p, f, l, up = frame(key)
     hx = lambda n: 0.584 * 2 ** (-n / 12) + 0.02
@@ -1664,9 +1698,8 @@ def _orad(x):
     return _OBOE_PROF[-1][1]
 
 
-def hands_oboe(state=None):
+def hands_oboe(state=None, key="Oboe"):
     st = state or {}
-    key = "Oboe"
     mw, M = _M(key)
     p, f, l, up = frame(key)
     ox = lambda n: 0.735 * 2 ** (-n / 12) - 0.075
@@ -1685,9 +1718,8 @@ BSN_LH = (0.500, 0.465, 0.430)   # wing-joint finger holes (z along the bassoon)
 BSN_RH = (0.235, 0.205, 0.175)   # boot-joint finger holes
 
 
-def hands_bassoon(state=None):
+def hands_bassoon(state=None, key="Bassoon"):
     st = state or {}
-    key = "Bassoon"
     mw, M = _M(key)
     R3 = mw.to_3x3()
     Zw = (R3 @ Vector((0, 0, 1))).normalized(); Yw = (R3 @ Vector((0, 1, 0))).normalized()
@@ -1713,9 +1745,8 @@ def hands_bassoon(state=None):
 
 
 # ---- brass: state {"valves": [0/1 ...]} pressed; trombone {"slide": metres} ----
-def hands_trumpet(state=None):
+def hands_trumpet(state=None, key="Trumpet"):
     st = state or {}
-    key = "Trumpet"
     mw, T = _M(key)
     p, f, l, up = frame(key)
     v = st.get("valves", [1, 1, 1])
@@ -1801,8 +1832,15 @@ LOWER = {"Flute": (0.055, 0.030, 0.0), "Clarinet": (0.060, 0.035, 0.0), "Oboe": 
          "French Horn": (0.035, 0.040, 0.0), "Tuba": (0.012, 0.040, 0.0)}
 
 
-def lower_instrument(key, u):
-    """u = 0: at the lips (the rig's saved rest matrix); u = 1: fully lowered."""
+# An accent on a woodwind (concert_stage.WindPlayer.accent): the far end of the instrument swings up about
+# the lips by this many degrees at full strength - the bell of the clarinet and oboe (and a little of the
+# bassoon's), the foot of the flute, which is held sideways and so turns about the way the player faces.
+BELL_LIFT = {"Clarinet": 16.0, "Oboe": 14.0, "Flute": 9.0, "Bassoon": 4.0}
+
+
+def lower_instrument(key, u, lift=0.0):
+    """u = 0: at the lips (the rig's saved rest matrix); u = 1: fully lowered.
+    lift 0..1: the bell raised for an accent (BELL_LIFT), the mouthpiece staying at the lips."""
     ob = bpy.data.objects.get(key)
     if ob is None:
         return
@@ -1810,14 +1848,33 @@ def lower_instrument(key, u):
         ob["rest_matrix"] = [v for row in ob.matrix_world for v in row]
     r = list(ob["rest_matrix"])
     R = Matrix([r[0:4], r[4:8], r[8:12], r[12:16]])
-    if u <= 0.0:
+    if u <= 0.0 and (lift <= 0.0 or key not in BELL_LIFT):
         ob.matrix_world = R
         return
     drop, away, tilt = LOWER[key]
     p, f, l, up = frame(key)
     m = Vector(sk.head_mouth(key))
-    ob.matrix_world = (Matrix.Translation(f * (away * u) - UP * (drop * u)) @ Matrix.Translation(m)
-                       @ Matrix.Rotation(math.radians(tilt * u), 4, l) @ Matrix.Translation(-m) @ R)
+    M = (Matrix.Translation(f * (away * u) - UP * (drop * u)) @ Matrix.Translation(m)
+         @ Matrix.Rotation(math.radians(tilt * u), 4, l) @ Matrix.Translation(-m))
+    if lift > 0.0 and key in BELL_LIFT:
+        best = None
+        for axis in ((f,) if kind(key) == "Flute" else (l,)):
+            for sgn in (1.0, -1.0):
+                Q = Matrix.Rotation(math.radians(sgn * BELL_LIFT[key] * lift), 4, axis)
+                c = _far_end(ob, R, m, Q)
+                if best is None or c > best[0]:
+                    best = (c, Q)
+        M = M @ Matrix.Translation(m) @ best[1] @ Matrix.Translation(-m)
+    ob.matrix_world = M @ R
+
+
+def _far_end(ob, R, m, Q):
+    """Height, after turning by Q about the mouth m, of the corner of the rig's bounding box furthest from m."""
+    cs = [R @ Vector(c) for c in ob.bound_box]
+    if ob.type == 'EMPTY' or max((c - cs[0]).length for c in cs) < 1e-6:
+        cs = [R @ ch.matrix_local @ Vector(c) for ch in ob.children for c in ch.bound_box] or [R.translation]
+    far = max(cs, key=lambda c: (c - m).length)
+    return (Q @ (far - m)).z
 
 
 # ---- grand piano ----
@@ -1930,6 +1987,10 @@ HANDS = {
     "Flute": hands_flute, "Clarinet": hands_clarinet, "Oboe": hands_oboe, "Bassoon": hands_bassoon,
     "Trumpet": hands_trumpet, "Tuba": hands_tuba, "French Horn": hands_horn, "Trombone": hands_trombone,
 }
+for _dst, _src in KIND.items():                              # a second desk: the same hands, on its own rig
+    HANDS[_dst] = (lambda fn, k: lambda state=None: fn(state, key=k))(HANDS[_src], _dst)
+alias_tables(globals())
+alias_tables(vars(cf))
 
 
 # Blinking: a "Blink" shape key on each head brings the upper lid down over the eye to meet the lower lid.
@@ -1989,11 +2050,16 @@ def pose_head(key, angles=None, blink=0.0):
 
 def pose(key, state=None, pup=None):
     """Pose one player (and its bow/mallets/slide) for a musical state."""
-    if bpy.data.objects.get(f"Human - {key}") is not None:   # a MakeHuman person sits there (concert_human.py):
-        import concert_human                                  # the same state moves bones instead of the puppet
-        return concert_human.human_for(key).pose(state)
+    human = None
+    if bpy.data.objects.get(f"Human - {key}") is not None:   # a MakeHuman person sits there
+        if kind(key) == "Piano":                             # concert_human.py: the same state moves bones
+            import concert_human                              # instead of the puppet
+            return concert_human.human_for(key).pose(state)
+        import concert_people                                 # everyone else: the puppet is posed, unseen, and
+        human = concert_people.human_for(key)                 # the person is laid over its solution
+    recs = {"L": {}, "R": {}} if human else {}
     if key in LOWER:
-        lower_instrument(key, (state or {}).get("lower", 0.0))
+        lower_instrument(key, (state or {}).get("lower", 0.0), (state or {}).get("bell", 0.0))
     hands, pole = HANDS[key](state)
     pup = pup or get_puppet(key)
     if key in BREATHERS:
@@ -2018,7 +2084,7 @@ def pose(key, state=None, pup=None):
     p, f, l, up = frame(key)
     default_pole = {"L": -UP + l * 0.8 - f * 0.3, "R": -UP - l * 0.8 - f * 0.3}
     for side in ("L", "R"):
-        dlt = pose_arm(pup, side, S[side], hands[side], pole.get(side, default_pole[side]))
+        dlt = pose_arm(pup, side, S[side], hands[side], pole.get(side, default_pole[side]), recs.get(side))
         if key in MALLET_SETS:
             if dlt.length > 1e-5:                           # the mallets go where the hand goes: never left behind
                 for tag in ("inner", "outer"):
@@ -2026,6 +2092,9 @@ def pose(key, state=None, pup=None):
                     if ob:
                         ob.matrix_world = Matrix.Translation(dlt) @ ob.matrix_world
             regrip_mallets(key, side)
+    if human:
+        body = bpy.data.objects.get(body_name(key))
+        human.pose(state, recs, body.matrix_world.copy() if body else Matrix.Identity(4), _FEET.get(key))
 
 
 # Four-mallet grip, from the posed hand: (mallet, hand joints whose average the shaft passes through).
@@ -2094,7 +2163,8 @@ def build_all(keys=None):
             bpy.data.objects.remove(ob, do_unlink=True)
         build_body(key)
         build_puppet(key)
-    for name, key, length in (("Violin Bow", "Violin", 0.745), ("Viola Bow", "Viola", 0.74), ("Cello Bow", "Cello", 0.715)):
+    for name, key, length in (("Violin Bow", "Violin", 0.745), ("Viola Bow", "Viola", 0.74), ("Cello Bow", "Cello", 0.715),
+                              ("Violin 2 Bow", "Violin 2", 0.745), ("Cello 2 Bow", "Cello 2", 0.715)):
         if key in keys:
             build_bow(name, length, sk.coll("Strings (bowed)"))
     if "Marimba" in keys:
