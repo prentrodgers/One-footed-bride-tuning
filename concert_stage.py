@@ -1722,16 +1722,25 @@ def _energy(ns, t, hold):
     return sum(n["lvl"] * max(0.0, min(n["t1"], t + hold) - max(n["t0"], t)) for n in ns)
 
 
-def build_shots(per, duration, seed, fixed=None, lead=0.0):
+def build_shots(per, duration, seed, fixed=None, lead=0.0, card=None, cue=None):
     """[(t_start, camera name)] in video time; the music (`duration` long, note times in `per`) starts at
     `lead`. Mostly group shots of the busiest 3-5 players, some wides, a few close-ups of one player, and
     now and then a 30 s dolly along one row (front, second, riser in turn). With a title card (`lead` > 0)
-    the title camera holds for the `lead` seconds before the music and from the moment it stops."""
+    the title camera holds for the `lead` seconds before the music and from the moment it stops.
+    card: how much of `lead` is the title card (default all of it); the rest is the count-in, a wide shot
+    and then, from cue = (time before the music, camera), the player who gives the cue."""
     if fixed:
         return [(0.0, fixed)]
     rng = random.Random(seed)
+    card = lead if card is None else card
     if lead:                                                  # the opening card, then the whole band
-        shots, t = [(0.0, cc.TITLE_CAM), (lead, WIDE_CAMS[0])], lead + min(4.0, duration / 4)
+        shots = [(0.0, cc.TITLE_CAM)] if card > 0 else []
+        if lead > card:
+            shots.append((card, WIDE_CAMS[0]))
+            if cue and lead - cue[0] > card + 0.5:
+                shots.append((lead - cue[0], cue[1]))
+        shots.append((lead, WIDE_CAMS[0]))
+        t = lead + min(4.0, duration / 4)
     else:
         shots, t = [(0.0, WIDE_CAMS[0])], min(3.5, duration / 4)
     end = lead + duration                                     # the music stops
@@ -1771,7 +1780,7 @@ def build_shots(per, duration, seed, fixed=None, lead=0.0):
         if cam is None:                                       # nothing busy enough: a wide shot
             cam = rng.choice([c for c in WIDE_CAMS[:3] if c != last])
         shots.append((t, cam)); t += hold
-    if lead:                                                  # the closing card
+    if card > 0:                                              # the closing card
         shots = [s for s in shots if s[0] < end] + [(end, cc.TITLE_CAM)]
     return shots
 
@@ -1826,6 +1835,9 @@ def parse_args():
     p.add_argument("--seed", type=int, default=7, help="camera generator seed")
     p.add_argument("--title", default=None,
                    help="title card text file (concert_title.py); default Uploads/<piece>.title.txt if it exists; 'none' for no card")
+    p.add_argument("--count-in", type=float, default=0.0,
+                   help="seconds of stillness before the music; in its last beat a wind player in front gives the cue "
+                        "(the bell up, then down onto the first note). The audio is delayed by as much when muxed")
     p.add_argument("--autogen", action="append", default=None, help="accepted for render_farm.sh compatibility; start:end:seed")
     p.add_argument("--list-voices", action="store_true", help="print the voice map and exit")
     args, unknown = p.parse_known_args(argv)
@@ -1977,11 +1989,91 @@ def apply_ensemble():
 cp.alias_tables(globals())
 
 
+class BodyLife:
+    """What a person does besides play: now and then a smile, a foot moved, a foot tapping.
+
+      * smiles: every SMILE_EVERY s or so, for a few seconds. A wind player smiles only with the
+        instrument down (Performance.apply scales it by how far lowered it is).
+      * legs: every SHIFT_EVERY s or so one foot is moved a few centimetres, and stays there.
+      * taps: for a few bars at a time, TAP_SHARE of the time, one foot taps with the baritone guitar's
+        notes (those at least TAP_GAP s after the one before): the toe comes up before each and is down on it.
+    """
+    SMILE_EVERY, SMILE_LEN, SMILE_EASE = (22.0, 55.0), (2.5, 5.5), 0.7
+    SHIFT_EVERY, SHIFT_MOVE = (9.0, 26.0), 1.4
+    SHIFT_FWD, SHIFT_OUT = (-0.05, 0.07), (-0.015, 0.04)
+    TAP_EVERY, TAP_LEN, TAP_GAP, TAP_UP = (18.0, 50.0), (4.0, 9.0), 0.33, 0.20
+    TAP_BEAT = "Baritone Flying V"
+
+    def __init__(self, per, duration, seed=7):
+        self.smiles, self.shifts, self.taps = {}, {}, {}
+        beats, last = [], -9.0
+        for n in sorted(per.get(self.TAP_BEAT, []), key=lambda n: n["t0"]):
+            if n["t0"] - last >= self.TAP_GAP:
+                beats.append(n["t0"]); last = n["t0"]
+        self.beats = beats
+        for i, key in enumerate(cp.PLAYERS):
+            rng = random.Random(seed * 1009 + i * 31 + 5)
+            ev, t = [], rng.uniform(4.0, self.SMILE_EVERY[1])
+            while t < duration:
+                ln = rng.uniform(*self.SMILE_LEN)
+                ev.append((t, t + ln, rng.uniform(0.45, 1.0)))
+                t += ln + rng.uniform(*self.SMILE_EVERY)
+            self.smiles[key] = ev
+            sh, t, cur = [], rng.uniform(2.0, self.SHIFT_EVERY[1]), {"L": (0.0, 0.0), "R": (0.0, 0.0)}
+            while t < duration:
+                side = rng.choice("LR")
+                new = (rng.uniform(*self.SHIFT_FWD), rng.uniform(*self.SHIFT_OUT))
+                sh.append((t, side, cur[side], new)); cur[side] = new
+                t += rng.uniform(*self.SHIFT_EVERY)
+            self.shifts[key] = sh
+            tp, t = [], rng.uniform(6.0, self.TAP_EVERY[1])
+            while t < duration:
+                ln = rng.uniform(*self.TAP_LEN)
+                tp.append((t, t + ln, rng.choice("LR")))
+                t += ln + rng.uniform(*self.TAP_EVERY)
+            self.taps[key] = tp
+
+    @staticmethod
+    def _ss(x):
+        return 0.0 if x <= 0 else 1.0 if x >= 1 else x * x * (3 - 2 * x)
+
+    def smile(self, key, t):
+        for t0, t1, a in self.smiles.get(key, ()):
+            if t0 <= t <= t1:
+                return a * self._ss((t - t0) / self.SMILE_EASE) * self._ss((t1 - t) / self.SMILE_EASE)
+        return 0.0
+
+    def legs(self, key, t):
+        """{"L"/"R": (forward, outward, tap)}"""
+        pos = {"L": (0.0, 0.0), "R": (0.0, 0.0)}
+        for t0, side, a, b in self.shifts.get(key, ()):
+            if t0 > t:
+                break
+            u = self._ss((t - t0) / self.SHIFT_MOVE)
+            pos[side] = (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u)
+        tap = {"L": 0.0, "R": 0.0}
+        for t0, t1, side in self.taps.get(key, ()):
+            if t0 <= t <= t1 and self.beats:
+                i = bisect.bisect_left(self.beats, t)
+                since = t - self.beats[i - 1] if i > 0 else 9.0
+                until = self.beats[i] - t if i < len(self.beats) else 9.0
+                up = self._ss(1.0 - until / self.TAP_UP) if until < self.TAP_UP and self.beats[i] <= t1 else 0.0
+                down = 1.0 - self._ss(since / 0.05) if since < 0.05 else 0.0
+                tap[side] = max(up, down) * self._ss((t - t0) / 0.3)
+        return {s: (pos[s][0], pos[s][1], tap[s]) for s in "LR"}
+
+
 class Performance:
     """Everything needed to put the stage into the state of one moment of a piece. Used by the farm render
     (main, below) and by concert_preview.py, so the Blender viewport shows exactly what gets rendered."""
 
-    def __init__(self, npy, tempo, duration, cues=None, seed=7, camera=None, title=None):
+    # The count-in: `count_in` seconds of stillness before the music, the last beat of which is the cue -
+    # the first of CUE_PLAYERS on the stage brings the instrument to the lips, swings the bell up through
+    # the beat before the music and down onto its first note, with a nod, and the others watch.
+    CUE_PLAYERS = ("Oboe", "Flute", "Clarinet")
+    CUE_LIFT, CUE_NOD = 1.9, math.radians(13.0)             # of cp.BELL_LIFT; the head back, then down
+
+    def __init__(self, npy, tempo, duration, cues=None, seed=7, camera=None, title=None, count_in=0.0):
         cp.load_layout()
         apply_ensemble()
         for key in [k for k in cp.PLAYERS if bpy.data.objects.get(cp.body_name(k)) is None]:
@@ -2006,8 +2098,12 @@ class Performance:
             duration = rc.music_end - rc.music_start
         else:
             self.title = cc.TitleCard.for_piece(npy, duration, title)
-            self.lead = self.title.lead if self.title else 0.0
+            self.lead = (self.title.lead if self.title else 0.0) + count_in
             self.tail = self.title.tail if self.title else 0.0
+        self.count_in = count_in if not self.recital else 0.0
+        self.beat = 60.0 / tempo
+        self.cue_player = next((k for k in self.CUE_PLAYERS if isinstance(self.players.get(k), WindPlayer)), None) \
+            if self.count_in > 0 else None
         self.duration = duration                              # the music; the video is lead + duration + tail
         self.fixed_camera = camera
         if self.recital and not camera:
@@ -2017,11 +2113,15 @@ class Performance:
             if self.title:
                 self.shots = [(0.0, cc.TITLE_CAM)] + self.shots + [(self.lead + duration, cc.TITLE_CAM)]
         else:
-            self.shots = build_shots(self.per, duration, seed, camera, self.lead)
+            cue_cam = next((c for c in PLAYER_CAMS.get(self.cue_player, []) if c in bpy.data.objects), None)
+            self.shots = build_shots(self.per, duration, seed, camera, self.lead, self.lead - self.count_in,
+                                     (2.4 * self.beat, cue_cam) if cue_cam else None)
         self.dolly_dirs = cc.dolly_directions(self.shots)
         self.special_attack = 0.0
         self.lighting = cl.LightingPlan(duration, self.lead, self.tail)
+        self.lighting.count_in = self.count_in
         self.heads = HeadPlanner(self.per, duration, seed)
+        self.life = BodyLife(self.per, duration, seed)
         self.lights = {k: bpy.data.objects.get(v) for k, v in SPECIAL_LIGHT.items()}
         # over-the-shoulder cameras ride along with a player who steps sideways
         self.follow = {PLAYER_CAMS[k][0]: k for k in ("Marimba", "Marimba 2", "Vibraphone") if k in cp.PLAYERS}
@@ -2030,7 +2130,14 @@ class Performance:
     def apply(self, scene, t, set_camera=True):
         """t is video time. Before the music starts and after it stops (the title cards) every player rests."""
         tm = t - self.lead                                    # music time
-        playing = 0 <= tm < self.duration or not self.title
+        playing = -self.count_in <= tm < self.duration or not self.title
+        cue = None
+        if self.cue_player and -self.count_in <= tm < 0.25:
+            ss = BodyLife._ss
+            b = self.beat
+            swing = math.sin(math.pi * min(1.0, max(0.0, (tm + b) / b))) ** 2 if tm < 0 else 0.0
+            cue = dict(ready=ss((tm + min(self.count_in, 2.2 * b)) / (0.8 * b)), swing=swing,
+                       watch=ss((tm + min(self.count_in, 2.6 * b)) / 0.6) * (1.0 - ss(tm / 0.25)))
         for key in cp.PLAYERS:
             pl = self.players.get(key) if playing else None
             st = pl.state(tm) if pl else None
@@ -2042,6 +2149,17 @@ class Performance:
                 st = dict(st or {})
                 st["head"] = self.heads.angles(key, tm, st.get("lower", 1.0) if isinstance(pl, Breathing) else 1.0)
             st = dict(st or {}); st["blink"] = self.heads.blink(key, tm)
+            if cue:
+                if key == self.cue_player:
+                    st["lower"] = min(st.get("lower", 1.0), 1.0 - cue["ready"])
+                    st["bell"] = max(st.get("bell", 0.0), self.CUE_LIFT * cue["swing"])
+                    st["head"] = (0.0, -self.CUE_NOD * cue["swing"] + 0.5 * self.CUE_NOD * (1.0 - cue["swing"]) * cue["ready"] * (tm > -self.beat / 2))
+                elif "head" not in st and len(cp.PLAYERS) > 1:
+                    yaw, pitch = self.heads.aim(key, self.cue_player)
+                    st["head"] = (0.7 * yaw * cue["watch"], 0.7 * pitch * cue["watch"])
+            if 0 <= tm < self.duration:
+                st["smile"] = self.life.smile(key, tm) * (st.get("lower", 0.0) if isinstance(pl, Breathing) else 1.0)
+                st["legs"] = self.life.legs(key, tm)
             cp.pose(key, st, self.puppets[key])
             for cam, who in self.follow.items():
                 if who == key:
@@ -2122,7 +2240,8 @@ def main():
     if bpy.context.window_manager.windows:                    # interactive session; --background has none
         bpy.context.window_manager.windows[0].scene = scene
     scene.render.use_sequencer = False                        # a preview's sound strip must never replace the 3D render
-    perf = Performance(args.npy, args.tempo, args.duration, args.cues, args.seed, args.camera, args.title)
+    perf = Performance(args.npy, args.tempo, args.duration, args.cues, args.seed, args.camera, args.title,
+                       args.count_in)
     print("[concert] lighting: " + perf.lighting.describe())
     if perf.recital:
         print("[concert] recital: " + perf.recital.describe())

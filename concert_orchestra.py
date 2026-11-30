@@ -64,7 +64,8 @@ LAYOUT = {
     "Oboe 2": (2.35, -1.20), "Finger Piano": (3.95, -1.60),
     # second row
     "Cello": (-4.55, 0.25), "Cello 2": (-3.35, 0.45), "French Horn": (-2.15, 0.55),
-    "Bassoon 2": (-0.80, 0.50), "Clarinet 2": (0.55, 0.45),
+    # copies of riser players, down on the deck (a third number is the floor they stand on)
+    "Bassoon 2": (-0.80, 0.10, 0.0), "Clarinet 2": (0.55, 0.45, 0.0),
     "Flute": (1.80, 0.40), "Flute 2": (2.95, 0.30), "Bass Finger Piano": (4.45, 0.05),
     # beside the riser
     "Tuba": (-5.80, 1.60), "Baritone Flying V": (5.80, 1.60),
@@ -80,7 +81,8 @@ OWNED = {"Cello": ["Cello Bow", "Stool - Cello"], "Flute": [],
                                "Cable - Bass Finger Piano", "Cable - Bass Finger Piano Plugs"],
          "Tuba": ["Tuba Rest", "Stool - Tuba"],
          "Violin 2": ["Violin 2 Bow"], "Cello 2": ["Cello 2 Bow", "Stool - Cello 2"], "Flute 2": [], "Trumpet 2": [],
-         "Bassoon": ["Bassoon Seat Strap"], "Oboe 2": [], "Clarinet 2": [], "Bassoon 2": ["Bassoon 2 Seat Strap"]}
+         "Bassoon": ["Bassoon Seat Strap", "Stool - Bassoon"], "Oboe 2": [], "Clarinet 2": [],
+         "Bassoon 2": ["Bassoon 2 Seat Strap", "Stool - Bassoon 2"]}
 CAMS = {"Bassoon": ["Cam 23 Bassoon Close"], "Cello": ["Cam 13 Cello Close"], "Flute": ["Cam 28 Flute (second row)"],
         "Bass Finger Piano": ["Cam 16 Bass Finger Piano (player view)", "Cam 19 Bass Finger Piano Overhead",
                               "Cam 30 Bass Finger Piano Hands (front)"]}
@@ -140,6 +142,9 @@ CAM_PLACE = {
     "Cam 36 Marimba 2 Player (side, full figure)": dict(target_up=0.45),
     "Cam 18 Flying V & Amp": {"from": "Baritone Flying V", "off": (-0.35, -2.5, 1.55), "lens": 30, "target_up": 0.2},
     "Cam 26 French Horn": dict(target_up=0.18),
+    # the violins are under the chin now, 6 cm higher: the close-ups take in the whole head
+    "Cam 12 Violin Close": dict(lens=38, target_up=0.07),
+    "Cam 75 Violin 2 Close": dict(lens=38, target_up=0.07),
 }
 
 
@@ -163,16 +168,51 @@ def place_cams():
             tgt.location.z += spec["target_up"]
     for name, (players, az, el, lens) in GROUP_CAMS.items():
         pts = [p for key in players for p in cc._player_points(key)]
-        a, step = az, (-2.0 if az > 0 else 2.0)
-        while True:
-            loc, tloc = cc._fit(pts, a, el, lens)
-            if _through_opening(Vector(loc), pts) or abs(a) < 2.0:
-                break
-            a += step
-        if a != az:
-            cam, tgt = bpy.data.objects[name], bpy.data.objects[name + " Target"]
-            cam.location, tgt.location = loc, tloc
-            print(f"[orchestra] {name}: turned from {az:g} to {a:g} degrees to see through the proscenium")
+        cam, tgt = bpy.data.objects[name], bpy.data.objects[name + " Target"]
+        a, step, found = az, (-2.0 if az > 0 else 2.0), None
+        while found is None:
+            for ln in [lens] + [v for v in GROUP_WIDER if v < lens]:      # nearer with a wider lens, before turning
+                loc, tloc = cc._fit(pts, a, el, ln)
+                cam.location, tgt.location, cam.data.lens = loc, tloc, ln
+                if _through_opening(Vector(loc), pts) and _frame_clear(cam) <= FRAME_CLEAR:
+                    found = ln
+                    break
+            if found is None:
+                if abs(a) < 2.0:
+                    found = lens
+                    cam.location, tgt.location = cc._fit(pts, a, el, lens)
+                    cam.data.lens = lens
+                    print(f"[orchestra] {name}: no clear view found; left facing the stage square on")
+                    break
+                a += step
+        if a != az or found != lens:
+            print(f"[orchestra] {name}: {az:g} degrees, {lens:g} mm -> {a:g} degrees, {found:g} mm, to see past "
+                  f"the proscenium and the curtain")
+
+
+GROUP_WIDER = (28, 24)      # lenses (mm) a group camera may use to come nearer, inside the curtain line
+FRAME_CLEAR = 0.01          # the share of a group camera's picture the curtain, the piers or the house may take
+
+
+def _frame_clear(cam, nx=24, ny=14):
+    """The share of the camera's picture in which the first thing seen is on the house side of the curtain
+    line (the curtain, gathered at the sides; the piers, the valance, the walls of the house)."""
+    scene = bpy.data.scenes["Concert Stage"]
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    M = cam.matrix_world
+    o = M.translation
+    fr = [M @ v for v in cam.data.view_frame(scene=scene)]   # top right, bottom right, bottom left, top left
+    tr, br, bl, tl = fr
+    bad = 0
+    for j in range(ny):
+        for i in range(nx):
+            u, v = (i + 0.5) / nx, (j + 0.5) / ny
+            d = (tl.lerp(tr, u).lerp(bl.lerp(br, u), v) - o).normalized()
+            hit, loc, _n, _i, ob, _m = scene.ray_cast(dg, o + d * 0.05, d)
+            if hit and loc.y < PROSC_Y + 0.6 and not ob.hide_render:
+                bad += 1
+    return bad / (nx * ny)
 
 
 def _through_opening(loc, pts):
@@ -272,8 +312,8 @@ def cast():
 # ─────────────────────────────── second desks ───────────────────────────────
 def add_second(dst):
     src, cams = SECOND[dst]
-    z = sk.LAYOUT[src]["pos"][2]
-    pos = (*LAYOUT[dst], z)
+    z = LAYOUT[dst][2] if len(LAYOUT[dst]) > 2 else sk.LAYOUT[src]["pos"][2]
+    pos = (*LAYOUT[dst][:2], z)
     T = rs.player_transform(src, pos)
     mapping = rs.clone_player(src, dst, pos, cam_names=cams, light_name=cs.SPECIAL_LIGHT[dst])
     for ob, new in mapping.items():
@@ -361,11 +401,14 @@ def build():
     for dst in SECOND:
         if bpy.data.objects.get(dst) is None:
             add_second(dst)
+    import concert_tuba
+    concert_tuba.rebuild()
     moved = list(SECOND)
-    for key, (x, y) in LAYOUT.items():
+    for key, xy in LAYOUT.items():
         if key in SECOND:
             continue
-        z = sk.LAYOUT[key]["pos"][2]
+        x, y = xy[:2]
+        z = xy[2] if len(xy) > 2 else sk.LAYOUT[key]["pos"][2]
         if (Vector(sk.LAYOUT[key]["pos"]) - Vector((x, y, z))).length > 1e-4:
             rs.move_player(key, (x, y, z), rebuild=False)
             moved.append(key)

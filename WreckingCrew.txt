@@ -26815,3 +26815,38 @@ _______________________
 ___________________
 11/29/26 Time to dig into those recommendations from 11/25
       Use bwv347 - this one on fs1 Uploads/b347a_df3_t2_d03_07_t080_ap2_lm19_r1.62.mp3
+      Copy the latest version of Alcorcon_Orchestra.blend to the pod PVC
+            scp Alcorcon_Orchestra.blend one-footed-bride-pod:/Repos/One-footed-bride-tuning/
+      Find the size of the audio file:
+            ffprobe -v error -show_entries format=duration -of csv=p=0 Uploads/b347a_df3_t2_d03_07_t080_ap2_lm19_r1.62.mp3
+                  182.857125
+      Stop any already started renders:
+            ./render_farm.sh --stop
+      Then run the full render:
+            SHARE=1 PER_CARD="2 fs5=1 fs6=1" ARC_MAX="fs5=2000 fs6=2000" SCRIPT=concert_stage.py BLEND=Alcorcon_Recital.blend ./render_farm.sh --npy Uploads/b347a_df3_t2_d03_07_t080_ap2_lm19_r1.62.npy --tempo 80 --duration 182.9 --out frames_b347_orchestra_v1 --engine cycles --cycles-hw-rt --title none
+
+____________________
+11/30/26 Last nights run faile. BLEND= value was wrong. It should have been BLEND=Alcorcon_Orchestra.blend
+      Here is the correct command line:
+            SHARE=1 PER_CARD="2 fs5=1 fs6=1" ARC_MAX="fs5=2000 fs6=2000" SCRIPT=concert_stage.py BLEND=Alcorcon_Orchestra.blend ./render_farm.sh --npy Uploads/b347a_df3_t2_d03_07_t080_ap2_lm19_r1.62.npy --tempo 80 --duration 182.9 --out frames_b347_orchestra_v1 --engine cycles --cycles-hw-rt --title none
+      When done:
+            ./concert_mux.sh frames_b347_orchestra_v1 Uploads/b347a_df3_t2_d03_07_t080_ap2_lm19_r1.62.mp3 b347v_recital_v1.mp4
+            ssh one-footed-bride-pod ls -lth Repos/One-footed-bride-tuning/b347v_recital_v1.mp4
+            cd /home/prent/Dropbox/Uploads/Dm-342-353
+            scp one-footed-bride-pod:Repos/One-footed-bride-tuning/b347v_recital_v1.mp4 .
+
+      Next enhancement ideas: 
+      The render finished. It looks great, but there are a few things discovered while watching. The newly added bassoon player is suspended in the air without the benefit of a chair to sit in. Move him downstage a bit and make him seated. There is an odd suspeneded in mid-air for the clarinet or oboe player next to the new bassoon player. He is standing about 18 inches above the floor when viewed from the front of the stage. Both look good at some times when viewed from the above stage left, but I think we need to spend some time on getting them both settled down and obeying gravity.   The tuba needs some work. It has an open tube that isn't connected to anything. The primary tube should gradually get larger as it moves towards the bell, and smaller as it moves towards the mouthpiece. [Image #8] [Image #6] [Image #7]. Have a pause before they start playing, maybe 2-3 seconds, then have one of the musicians in front raise and lower their instruments in time with the beat indicating the start of the piece. Up, then down to signal the start. One of the violin players has a very strange pinky finger position, where it is being stretched out and back. See the screen capture here: [Image #9] Can we get an occasional smile out of the players? The finger piano player on stage left should move her legs together or the audience will get an unexpected view of her unmentionables. Try long pants. Let the musicians move their legs a bit, so they don't look so stiff. Maybe sometimes tap their feet in the same rhythm as the baritone guitar, but not too often.
+
+      To implement the pause before starting, add --count-in 3 to the command line.
+      Steps
+      Copy the latest version of Alcorcon_Orchestra.blend to the pod PVC
+            scp Alcorcon_Orchestra.blend one-footed-bride-pod:/Repos/One-footed-bride-tuning/
+      Render:
+            SHARE=1 PER_CARD="2 fs5=1 fs6=1" ARC_MAX="fs5=2000 fs6=2000" SCRIPT=concert_stage.py BLEND=Alcorcon_Orchestra.blend ./render_farm.sh --npy Uploads/b347a_df3_t2_d03_07_t080_ap2_lm19_r1.62.npy --tempo 80 --duration 182.9 --out frames_b347_orchestra_v2 --engine cycles --cycles-hw-rt --title none --count-in 3
+      Mux:
+            LEAD=3 ./concert_mux.sh frames_b347_orchestra_v2 Uploads/b347a_df3_t2_d03_07_t080_ap2_lm19_r1.62.mp3 b347v_recital_v2.mp4 
+      Copy to Dropbox:
+            ssh one-footed-bride-pod ls -lth Repos/One-footed-bride-tuning/b347v_recital_v2.mp4 # verify time and location.
+            cd /home/prent/Dropbox/Uploads/Dm-342-353
+            scp one-footed-bride-pod:Repos/One-footed-bride-tuning/b347v_recital_v2.mp4 .

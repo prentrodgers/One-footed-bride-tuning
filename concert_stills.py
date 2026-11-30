@@ -151,6 +151,7 @@ def main():
     p.add_argument("--res", default="960x540")
     p.add_argument("--samples", type=int, default=16)
     p.add_argument("--no-render", action="store_true")
+    p.add_argument("--count-in", type=float, default=0.0, help="as concert_stage.py: --at is then video time")
     a = p.parse_args(argv)
     scene = bpy.data.scenes["Concert Stage"]
     ens = json.loads(bpy.data.objects["Stage Controls"]["ensemble_json"])
@@ -163,7 +164,7 @@ def main():
     if a.cameras:
         want = [w.strip() for w in a.cameras.split(",")]
         cams = [c for c in cams if c in want or str(cam_number(c)) in want]
-    perf = cs.Performance(a.npy, a.tempo, a.duration, None, 7, cams[0], "none")
+    perf = cs.Performance(a.npy, a.tempo, a.duration, None, 7, cams[0], "none", a.count_in)
     scene.render.engine = 'BLENDER_EEVEE'
     scene.eevee.taa_render_samples = a.samples
     scene.render.resolution_x, scene.render.resolution_y = (int(v) for v in a.res.split("x"))

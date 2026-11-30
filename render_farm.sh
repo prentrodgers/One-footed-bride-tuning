@@ -42,8 +42,9 @@
 #                   instead of powersave-gpu; the Ryzens stay on powersave-gpu.
 #                   Default 0 = powersave-gpu everywhere, until a render's wall
 #                   power has been measured (see the Power block below)
-#   LLM_DEPLOY=none leave the LLM server (Strata) on fs5 running (by default it is
-#                   scaled to 0 for the render and back when the farm finishes)
+#   LLM_DEPLOY=none leave the LLM servers (Strata on fs5's B70s and on fs4's B50) running
+#                   (by default both are scaled to 0 for the render and back when the
+#                   farm finishes); or a list of namespace/deployment to scale instead
 #   STAGGER=45      seconds between pod launches
 #   SHARE=1         every process gets the WHOLE frame range and they share it out in blocks of
 #                   SHARE_BLOCK frames (30), each taking the next block nobody has (concert_stage.py
@@ -264,32 +265,41 @@ arc_restore() {
   for h in $(arc_hosts); do arc_max "$h" | sed 's/^/  /'; done
 }
 
-# The LLM server for OpenClaw / Open WebUI (Strata with Qwen3.8-Flash-Next since 21 Nov 2026,
-# llama.cpp before; manifests in ~/Repos/home-llm) holds most of both fs5 B70s' VRAM, which the
-# b70a/b70b slices need. A launch scales it to 0 and notes the
-# old replica count on the Deployment itself, so the waiter or --stop (from any
-# shell, any time later) can put it back. LLM_DEPLOY=none leaves it alone.
-LLM_DEPLOY=${LLM_DEPLOY:-vllm/strata-flash-next}
+# The LLM servers for OpenClaw / Open WebUI (Strata; manifests in ~/Repos/home-llm): strata-flash-next
+# (Qwen3.8-Flash-Next since 21 Nov 2026, llama.cpp before) holds most of both fs5 B70s' VRAM, which the
+# b70a/b70b slices need, and strata-swift-fs4 (since 26 Nov 2026) holds the B50 on fs4, which b50f4
+# needs. A launch scales each to 0 and notes the old replica count on the Deployment itself, so the
+# waiter or --stop (from any shell, any time later) can put it back. LLM_DEPLOY is a list of
+# namespace/deployment, separated by spaces or commas; LLM_DEPLOY=none leaves them all alone.
+LLM_DEPLOY=${LLM_DEPLOY:-vllm/strata-flash-next vllm/strata-swift-fs4}
 LLM_NOTE=render-farm-replicas
 llm_off() {
   [ "$LLM_DEPLOY" != none ] || return 0
-  local n
-  n=$(kubectl -n "${LLM_DEPLOY%%/*}" get deploy "${LLM_DEPLOY#*/}" -o jsonpath='{.spec.replicas}' 2>/dev/null) || return 0
-  [ "${n:-0}" != 0 ] || return 0
-  echo "== $LLM_DEPLOY to 0 for the render (was $n) -- the B70s need its memory"
-  kubectl -n "${LLM_DEPLOY%%/*}" annotate deploy "${LLM_DEPLOY#*/}" --overwrite "$LLM_NOTE=$n" >/dev/null
-  kubectl -n "${LLM_DEPLOY%%/*}" scale deploy "${LLM_DEPLOY#*/}" --replicas=0 >/dev/null
-  kubectl -n "${LLM_DEPLOY%%/*}" wait --for=delete pod -l "app=${LLM_DEPLOY#*/}" --timeout=120s >/dev/null 2>&1 || true
+  local d n any=0
+  for d in ${LLM_DEPLOY//,/ }; do
+    n=$(kubectl -n "${d%%/*}" get deploy "${d#*/}" -o jsonpath='{.spec.replicas}' 2>/dev/null) || continue
+    [ "${n:-0}" != 0 ] || continue
+    echo "== $d to 0 for the render (was $n) -- the cards need its memory"
+    kubectl -n "${d%%/*}" annotate deploy "${d#*/}" --overwrite "$LLM_NOTE=$n" >/dev/null
+    kubectl -n "${d%%/*}" scale deploy "${d#*/}" --replicas=0 >/dev/null
+    any=1
+  done
+  [ "$any" = 1 ] || return 0
+  for d in ${LLM_DEPLOY//,/ }; do
+    kubectl -n "${d%%/*}" wait --for=delete pod -l "app=${d#*/}" --timeout=120s >/dev/null 2>&1 || true
+  done
   echo
 }
 llm_back() {
   [ "$LLM_DEPLOY" != none ] || return 0
-  local n
-  n=$(kubectl -n "${LLM_DEPLOY%%/*}" get deploy "${LLM_DEPLOY#*/}" -o jsonpath="{.metadata.annotations.$LLM_NOTE}" 2>/dev/null) || return 0
-  [ -n "$n" ] || return 0
-  echo "$(date +%T) $LLM_DEPLOY back to $n"
-  kubectl -n "${LLM_DEPLOY%%/*}" scale deploy "${LLM_DEPLOY#*/}" --replicas="$n" >/dev/null || true
-  kubectl -n "${LLM_DEPLOY%%/*}" annotate deploy "${LLM_DEPLOY#*/}" "$LLM_NOTE-" >/dev/null || true
+  local d n
+  for d in ${LLM_DEPLOY//,/ }; do
+    n=$(kubectl -n "${d%%/*}" get deploy "${d#*/}" -o jsonpath="{.metadata.annotations.$LLM_NOTE}" 2>/dev/null) || continue
+    [ -n "$n" ] || continue
+    echo "$(date +%T) $d back to $n"
+    kubectl -n "${d%%/*}" scale deploy "${d#*/}" --replicas="$n" >/dev/null || true
+    kubectl -n "${d%%/*}" annotate deploy "${d#*/}" "$LLM_NOTE-" >/dev/null || true
+  done
 }
 
 NPY="";TEMPO=""; DURATION=""; OUT=""; DRYRUN=0; ONLY=""; EXTRA=()
@@ -495,6 +505,14 @@ if [ "$(basename "$SCRIPT")" = concert_stage.py ] && [ -f "${NPY%.npy}.title.txt
   LEAD=8; TAIL=8
   echo "title card: ${LEAD} s of title before the music and ${TAIL} s after it"
 fi
+# --count-in N (concert_stage.py): N more seconds before the music, in which a player gives the cue.
+COUNT_IN=0
+for ((i = 0; i < ${#EXTRA[@]}; i++)); do
+  [ "${EXTRA[$i]}" = --count-in ] && COUNT_IN=${EXTRA[$((i + 1))]:-0}
+done
+if [ "$COUNT_IN" != 0 ]; then
+  echo "count-in: ${COUNT_IN} s before the music; mux with LEAD=$(awk -v a="$LEAD" -v b="$COUNT_IN" 'BEGIN{print a + b}') ./concert_mux.sh ..."
+fi
 
 # SHARE=1: one range for everybody, claimed a block at a time. Claims left by an earlier launch (a process
 # killed halfway through a block keeps its claim) are cleared before anything starts: nothing renders then.
@@ -519,7 +537,7 @@ if [ "$SHARE" = 1 ]; then
 fi
 
 # Frame count exactly as blender_stage.py / concert_stage.py compute it: ceil((duration + lead + tail) * FPS).
-TOTAL=$(awk -v d="$DURATION" -v l="$((LEAD + TAIL))" -v f="$FPS" 'BEGIN{t=(d+l)*f; c=int(t); if (t-c>1e-9) c++; print c}')
+TOTAL=$(awk -v d="$DURATION" -v l="$((LEAD + TAIL))" -v ci="$COUNT_IN" -v f="$FPS" 'BEGIN{t=(d+l+ci)*f; c=int(t); if (t-c>1e-9) c++; print c}')
 
 # Slices in proportion to each worker's measured rate, contiguous, with the
 # last one taking the remainder so no frame is missed or rendered twice.
@@ -588,12 +606,12 @@ if [ -n "$ARC_MAX" ]; then
   fi
 fi
 
-# Free the B70s when any slice going out is on fs5 (an --only relaunch of
-# b70a included; a no-op when the launch already did it).
+# Free the B70s and the B50 when any slice going out is on fs5 or fs4 (an --only
+# relaunch of b70a or b50f4 included; a no-op when the launch already did it).
 if [ "$DRYRUN" -eq 0 ]; then
   for w in "${WORKERS[@]}"; do
     read -r label node _ <<<"$w"
-    if [ "$node" = fs5 ] && { [ -z "$ONLY" ] || [[ "$ONLY" == "$label"* ]]; }; then
+    if { [ "$node" = fs5 ] || [ "$node" = fs4 ]; } && { [ -z "$ONLY" ] || [[ "$ONLY" == "$label"* ]]; }; then
       llm_off; break
     fi
   done

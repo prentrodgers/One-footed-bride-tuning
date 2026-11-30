@@ -101,7 +101,7 @@ LOOKS = {
     "Trombone": dict(_M, age=0.58, race="caucasian", skin="young_caucasian_male", hair="short04", hair_colour="brown",
                      clothes="toigo_male_suit_3", height=0.6),
     "Tuba": dict(_F, age=0.68, race="african", skin="middleage_african_female", hair="braid01", hair_colour=None,
-                 clothes="toigo_female_suit", weight=0.6),
+                 clothes="toigo_female_suit_2", weight=0.6),
     "Marimba": dict(_F, age=0.55, race="asian", skin="young_asian_female", hair="ponytail01", hair_colour="black",
                     clothes="toigo_female_suit_2"),
     "Marimba 2": dict(_M, age=0.57, race="african", skin="young_african_male", hair="afro01", hair_colour=None,
@@ -109,7 +109,7 @@ LOOKS = {
     "Vibraphone": dict(_F, age=0.64, race="caucasian", skin="middleage_caucasian_female", hair="long01",
                        hair_colour="black", clothes="toigo_female_double-breasted_suit"),
     "Finger Piano": dict(_F, age=0.74, race="asian", skin="middleage_asian_female", hair="bob02", hair_colour="black",
-                         clothes="toigo_female_suit"),
+                         clothes="toigo_female_suit_2", knees=0.0),      # trousers, and her knees together
     "Finger Piano 2": dict(_M, age=0.64, race="caucasian", skin="middleage_caucasian_male", hair="short01",
                            hair_colour="brown", clothes="toigo_male_suit_3", brown_eyes=False),
     "Bass Finger Piano": dict(_M, age=0.82, race="african", skin="old_african_male", hair="short02",
@@ -126,7 +126,8 @@ ARMS = 0.85
 HAIR = {"black": (0.030, 0.026, 0.024), "brown": (0.085, 0.048, 0.027), "auburn": (0.15, 0.058, 0.028),
         "blond": (0.50, 0.35, 0.16), "grey": (0.34, 0.34, 0.36), "white": (0.70, 0.70, 0.72)}
 BLACK = dict(cloth=0.060, shirt=0.90, rough=0.74, sheen=0.07)       # concert black: wool is not 0 (see concert_human.SUIT)
-KEEP_KEYS = ("eyeBlinkLeft", "eyeBlinkRight", "jawOpen", "mouthPucker", "mouthClose", "browDownLeft", "browDownRight")
+KEEP_KEYS = ("eyeBlinkLeft", "eyeBlinkRight", "jawOpen", "mouthPucker", "mouthClose", "browDownLeft", "browDownRight",
+             "mouthSmileLeft", "mouthSmileRight", "cheekSquintLeft", "cheekSquintRight")
 ARKIT = ("brow", "cheek", "eye", "jaw", "mouth", "nose", "tongueOut")
 
 
@@ -645,8 +646,32 @@ def seat(people_blend=PEOPLE, keys=None):
     for key in rigs:
         if bpy.data.objects.get(rig_name(key)) is not None:
             cp.pose(key)
+    for key in rigs:
+        if bpy.data.objects.get(rig_name(key)) is not None and cp.kind(key) in CHIN_KINDS:
+            under_chin(key)
     print(f"[people] seated {len(seated)}: {', '.join(seated)}")
     return seated
+
+
+def under_chin(key, rounds=3):
+    """Bring a violin or viola to its player's chin: the instrument is moved (its hands and bow go with
+    it, being placed from it) until CHIN_REST is under the chin of the posed person."""
+    import concert_poses as cp
+    inst, hum = bpy.data.objects.get(key), bpy.data.objects.get(rig_name(key))
+    if inst is None or hum is None or "jaw" not in hum.pose.bones:
+        return
+    moved = Vector()
+    for _ in range(rounds):
+        bpy.context.view_layer.update()
+        chin = hum.matrix_world @ hum.pose.bones["jaw"].tail - UP * CHIN_SKIN
+        d = chin - inst.matrix_world @ Vector(CHIN_REST)
+        if d.length < 0.002:
+            break
+        inst.matrix_world = Matrix.Translation(d) @ inst.matrix_world
+        moved += d
+        bpy.context.view_layer.update()
+        cp.pose(key)
+    print(f"[people] {key}: brought {moved.length * 100:.0f} cm to the chin")
 
 
 def sk_layout():
@@ -661,6 +686,20 @@ PAD = 0.004                # a fingertip target is the pad of the finger, this f
 FACE = {"browDownLeft": 0.15, "browDownRight": 0.15}
 WRIST_MAX = math.radians(float(__import__("os").environ.get("OFB_WRIST_MAX", 35.0)))   # hand to forearm, any direction
 WRIST_ROUNDS = 6
+# A finger leaves its knuckle within these angles of the way the hand points: sideways (a violinist's
+# little finger was laid out along the string, 50 degrees from its neighbours), and back over the hand.
+FINGER_SIDE = (math.radians(24.0), math.radians(24.0), math.radians(24.0), math.radians(30.0))
+FINGER_BACK = math.radians(10.0)
+SMILE = {"mouthSmileLeft": 0.75, "mouthSmileRight": 0.75, "cheekSquintLeft": 0.35, "cheekSquintRight": 0.35}
+# A violin or viola is held under the chin: the head turned and tipped onto it, the chin on the chinrest
+# (CHIN_REST: where the chin goes, in the instrument's own coordinates - beside the tailpiece, on top of
+# the rest). seat() brings each instrument to its player's chin; the head then moves little (CHIN_LOOK).
+CHIN_KINDS = ("Violin", "Viola")
+CHIN_HEAD = (math.radians(24.0), math.radians(7.0), math.radians(9.0))     # turned left, down, tipped left
+CHIN_REST = (-0.305, 0.045, 0.050)
+CHIN_SKIN = 0.008          # the underside of the chin, below the jaw bone's tip
+CHIN_LOOK = 0.2            # how much of a look around these players' heads make
+TAP_TOE = math.radians(16.0)       # a tapping foot: the toe this far up, the heel down
 REACH_LEAN = math.radians(32.0)   # the most the trunk leans to bring the shoulders to the puppet's (_shoulders)
 
 
@@ -675,7 +714,7 @@ class HumanPlayer:
         self.scale = float(rig.get("ofb_scale", 1.0))
         self.meshes = [o for o in rig.children_recursive if o.type == "MESH" and o.data.shape_keys]
         self.seated = sk.LAYOUT[key]["seated"]
-        self.spread = cp.PLAYERS[key][2]
+        self.spread = LOOKS.get(key, {}).get("knees", cp.PLAYERS[key][2])
         self.wind = key in cp.LOWER or key in cp.BREATHERS
         p, f, l, up = cp.frame(key)
         self.p, self.f, self.l = p, f, l
@@ -697,6 +736,13 @@ class HumanPlayer:
         for n in ("eye.L", "eye.R"):
             if n in fk.rest:
                 fk.turn(n, (1, 0, 0), math.radians(6.0))
+        self.chin = cp.kind(key) in CHIN_KINDS
+        if self.chin:
+            yaw, pitch, roll = CHIN_HEAD
+            for nme, share in HEAD_SHARE:
+                fk.turn(nme, (0, 0, 1), yaw * share)
+                fk.turn(nme, (1, 0, 0), pitch * share)
+                fk.turn(nme, (0, 1, 0), roll * share)
         self.static = dict(fk.basis)
         self.Lt = fk.dist("upperleg01.L", "lowerleg01.L"); self.Ls = fk.dist("lowerleg01.L", "foot.L")
         self.ankle = fk.rest_head("foot.L").z
@@ -704,8 +750,11 @@ class HumanPlayer:
         self._face = None
 
     # ── legs: feet planted on the floor (world), wherever the body is ──
-    def _legs(self, Mi, feet):
+    def _legs(self, Mi, feet, legs=None):
+        """legs: {"L"/"R": (forward, outward, tap)} - a foot moved this far (m) from where it stands, and
+        its toe lifted (0..1) for a tap (concert_stage.BodyLife)."""
         fk = self.fk
+        legs = legs or {}
         R = Mi.to_3x3()
         fwd, left, up = (R @ self.f).normalized(), (R @ self.l).normalized(), (R @ UP).normalized()
         for s, sg in (("L", 1.0), ("R", -1.0)):
@@ -727,11 +776,15 @@ class HumanPlayer:
                 fw_ = self.p + self.l * sg * FOOT_APART + self.f * 0.02
                 An = Mi @ Vector((fw_.x, fw_.y, self.p.z)) + up * self.ankle
                 pole = fwd
-            names = [f"{b}.{s}" for b in ("upperleg01", "lowerleg01", "foot")]
+            fo, ou, tap = legs.get(s, (0.0, 0.0, 0.0)) if not (feet and s in feet) else (0.0, 0.0, 0.0)
+            An = An + (fwd * fo + left * sg * ou) / self.scale + up * (0.008 * tap)
             K, An = ch.two_bone(hip, An, pole, self.Lt, self.Ls)
             fk.aim(f"upperleg01.{s}", K, tip=fk.head(f"lowerleg01.{s}"))
             fk.aim(f"lowerleg01.{s}", An, tip=fk.head(f"foot.{s}"))
-            fk.set_rot(f"foot.{s}", fk.rest[f"foot.{s}"].to_3x3())      # flat, pointing the way the body faces
+            flat = fk.rest[f"foot.{s}"].to_3x3()                         # flat, pointing the way the body faces
+            if tap > 0.0:                                             # the toe up, about the ankle
+                flat = Matrix.Rotation(-TAP_TOE * tap, 3, left) @ flat
+            fk.set_rot(f"foot.{s}", flat)
 
     # ── one arm and hand, laid on the puppet's ──
     def _arm(self, s, Mi, r):
@@ -778,7 +831,7 @@ class HumanPlayer:
         bend = n - pdh
         for i in range(4):
             b1, b2, b3 = (f"finger{DIGIT_BONE[i]}-{j}.{s}" for j in (1, 2, 3))
-            T = tips[order[i]] - n * PAD
+            T = _finger_reach(fk.head(b1), tips[order[i]] - n * PAD, pdh, n, FINGER_SIDE[i])
             lens = [fk.dist(b2, b1), fk.dist(b3, b2), fk.len[b3]]
             pts = cp.finger_chain(fk.head(b1), T, bend, lens, pdh)
             fk.aim(b1, pts[1], tip=fk.head(b2)); fk.aim(b2, pts[2], tip=fk.head(b3)); fk.aim(b3, pts[3])
@@ -816,6 +869,8 @@ class HumanPlayer:
         Mi = self.rig.matrix_world.inverted()
         fk.basis, fk.cache = dict(self.static), {}
         yaw, pitch = st.get("head") or (0.0, 0.0)
+        if self.chin:
+            yaw, pitch = yaw * CHIN_LOOK, pitch * CHIN_LOOK
         for nme, share in HEAD_SHARE:
             fk.turn(nme, (1, 0, 0), pitch * share)
             fk.turn(nme, (0, 0, 1), yaw * share)
@@ -823,10 +878,16 @@ class HumanPlayer:
         for s in "LR":
             if recs.get(s):
                 self._arm(s, Mi, recs[s])
-        self._legs(Mi, feet)
+        self._legs(Mi, feet, st.get("legs"))
         fk.apply()
         blink = st.get("blink", 0.0)
         face = dict(FACE, eyeBlinkLeft=max(0.08, blink), eyeBlinkRight=max(0.08, blink))
+        smile = round(st.get("smile", 0.0), 3)
+        for k, v in SMILE.items():
+            face[k] = v * smile
+        if smile > 0.0:                                       # a smile narrows the eyes a little
+            face["eyeBlinkLeft"] = max(face["eyeBlinkLeft"], 0.08 + 0.14 * smile)
+            face["eyeBlinkRight"] = max(face["eyeBlinkRight"], 0.08 + 0.14 * smile)
         if face != self._face:
             self._face = face
             for ob in self.meshes:
@@ -834,6 +895,30 @@ class HumanPlayer:
                 for k, v in face.items():
                     if k in kb:
                         kb[k].value = v
+
+
+def _finger_reach(K, T, fwd, palm, side_max):
+    """T, brought within what the finger at knuckle K can point at: no further to either side of the
+    hand's line than side_max, and no further back over the hand than FINGER_BACK."""
+    d = T - K
+    dist = d.length
+    if dist < 1e-6:
+        return T
+    palm = (palm - palm.dot(fwd) * fwd)
+    if palm.length < 1e-6:
+        return T
+    palm.normalize()
+    lat = fwd.cross(palm).normalized()
+    x, y, z = d.dot(fwd), d.dot(lat), d.dot(palm)
+    if x <= 0.0 and z > 0.0:                                  # curled into the palm: as it is
+        return T
+    x0 = max(x, 1e-4)
+    y1 = max(-math.tan(side_max) * x0, min(math.tan(side_max) * x0, y))
+    z1 = max(-math.tan(FINGER_BACK) * x0, z)
+    if y1 == y and z1 == z and x > 0.0:
+        return T
+    v = fwd * x0 + lat * y1 + palm * z1
+    return K + v.normalized() * dist
 
 
 _HUMANS = {}

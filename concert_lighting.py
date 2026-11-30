@@ -72,7 +72,8 @@ class LightingPlan:
         """(levels, colours) at video time t."""
         if t < self.lead or t >= self.end_music:            # the title cards
             if t < self.lead:                                # into the dark look as the opening title fades
-                u = max(0.0, (t - (self.lead - 1.0)) / 1.0)
+                card = self.lead - getattr(self, "count_in", 0.0)   # then the count-in, in the look the music starts in
+                u = min(1.0, max(0.0, (t - (card - 1.0)) / 1.0)) if card > 0 else 1.0
                 return _mix("title", "dark", u)
             u = min(1.0, (t - self.end_music) / 2.0)
             return _mix(self.keys[-1][1] if self.keys else "rise", "title", u)
