@@ -5,3 +5,5 @@ Uploads/original_Bach/*.mp3 filter=lfs diff=lfs merge=lfs -text
 Archive/straw-man/**/*.npy filter=lfs diff=lfs merge=lfs -text
 Uploads/*.npy filter=lfs diff=lfs merge=lfs -text
 stage_proto.png/*.png filter=lfs diff=lfs merge=lfs -text
+Alcorcon_Orchestra.blend filter=lfs diff=lfs merge=lfs -text
+Orchestra_People.blend filter=lfs diff=lfs merge=lfs -text
