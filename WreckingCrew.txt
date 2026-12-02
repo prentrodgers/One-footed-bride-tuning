@@ -26840,7 +26840,7 @@ ____________________
 
       To implement the pause before starting, add --count-in 3 to the command line.
       Steps
-      Copy the latest version of Alcorcon_Orchestra.blend to the pod PVC
+      Copy the latest version of Alcorcon_Orchestra.blend to the pod PVC. These have become enormous and would hit the github limit on lfs if we make several changes. They can be rebuilt from the python scripts. 
             scp Alcorcon_Orchestra.blend one-footed-bride-pod:/Repos/One-footed-bride-tuning/
       Render:
             SHARE=1 PER_CARD="2 fs5=1 fs6=1" ARC_MAX="fs5=2000 fs6=2000" SCRIPT=concert_stage.py BLEND=Alcorcon_Orchestra.blend ./render_farm.sh --npy Uploads/b347a_df3_t2_d03_07_t080_ap2_lm19_r1.62.npy --tempo 80 --duration 182.9 --out frames_b347_orchestra_v2 --engine cycles --cycles-hw-rt --title none --count-in 3
@@ -26850,3 +26850,12 @@ ____________________
             ssh one-footed-bride-pod ls -lth Repos/One-footed-bride-tuning/b347v_recital_v2.mp4 # verify time and location.
             cd /home/prent/Dropbox/Uploads/Dm-342-353
             scp one-footed-bride-pod:Repos/One-footed-bride-tuning/b347v_recital_v2.mp4 .
+
+      Title: Chorale Prelude on BWV346 in the form of a Chaconne.
+
+      Description: This is a video rendered by Blender and Csound under the control of Claude Opus and Fable with my assistance. 
+
+      The origin of the piece is one of Bach's chorales "Chorale, Ich dank dir, lieber Herre" in English "Chorale, I thank you, dear Lord".
+      I take the notes of the chorale and tune them to my One Footed Bride Tuning, minimizing interval ratios. I then apply springs to draw notes in each chord towards 7-limit just intonation. The spring algorithm algorithm is loosely based on the work of microtonal theorist John deLaubenfels, as outlined in the Yahoo Tuning mailing list back around the year 2000. The result is kind of a polished One Footed Bride Tuning. In this chorale, it came out like a popular song in sone ways. 
+
+      Link: https://youtu.be/0EkJV8hknGE
