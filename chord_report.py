@@ -27,6 +27,11 @@ slice is compared against the last chord of the one before it:
     python chord_report.py --chorale bwv411 --input_numpy_file Archive/straw-man/best-tunings \
         --include_slice 0 64 --include_slice 184 208
 
+A chord's score is every interval scored as its nearest ratio, with no 1000-point
+penalty: an interval further than the tolerance from that ratio is marked ! and
+its chord 'bent N', the cents its worst interval is past the tolerance, the same
+Bent and Bend that select_best_and_render.py reports.
+
 In the listing a ratio built on 11 or higher is marked *, and a cent value
 that moved more than a cent from the same pitch class in the previous chord
 is printed in red, since those moves are what the ear catches between chords.
@@ -69,6 +74,7 @@ PRINT_HITS_MISSES = False
 # how often the piece leans on them.
 HIGH_PRIMES = (11, 13, 17, 19)
 HIGH_MARK = '*'          # against a ratio in the chord listing
+BENT_MARK = '!'          # against an interval past the tolerance
 
 # A pitch class that moved more than this many cents between adjacent chords
 # is a gap: the same threshold select_best_and_render's GapSum counts, and
@@ -305,14 +311,16 @@ def high_prime_share(cents, limit_max, tolerance, sounding=None):
 
 def print_chords(version, input_file, numpy_dir, measure, tolerance,
                  chord_scorer, tonal_diamond, keys, root, mode,
-                 cents, listing=True, color=False, columns=None, sounding=None):
+                 cents, listing=True, color=False, columns=None, sounding=None, bends=None):
     """Print the chords, and return (intervals, chord count) for the histogram.
 
     The ratios are worked out whether or not they are printed, so
     --histogram_only counts exactly what the listing would have shown.
     `columns` limits the report to those raw columns, read as one excerpt.
     `sounding` (voices, N) leaves resting voices out of a chord's score and
-    intervals; their cent value is still listed, as the placeholder it is."""
+    intervals; their cent value is still listed, as the placeholder it is.
+    `bends` is select_best_and_render.chord_bends of the same columns: with it a chord's score
+    carries no 1000-point penalty, and a chord or interval past the tolerance is marked instead."""
     if listing:
         # score_video.py puts this line on the video's opening card.
         print(f'Key: {keys[root]} {mode}')
@@ -348,7 +356,8 @@ def print_chords(version, input_file, numpy_dir, measure, tolerance,
               + (': shown in red' if color else '; --color always shows them in red'))
     prev_chord = np.zeros(cents.shape[0], dtype=int)
     prev_mask = None
-    for inx, chord_in_cents in zip(columns, excerpt.T):
+    for pos, (inx, chord_in_cents) in enumerate(zip(columns, excerpt.T)):
+        pair_past = bends['pair_past'][pos] if bends else {}
         mask = None if sounding is None else sounding[:, inx]
         if not np.array_equal(prev_chord, chord_in_cents) or (
                 mask is not None and not np.array_equal(prev_mask, mask)):
@@ -361,9 +370,15 @@ def print_chords(version, input_file, numpy_dir, measure, tolerance,
                     names = [str(keys[pc]) if mask is None or mask[v] else f'({keys[pc]})'
                              for v, pc in enumerate(tuned_pcs)]
                     chord = atu.sounding_chord(chord_in_cents, mask)
-                    score = chord_scorer.score_chord(chord, tolerance=tolerance) if len(chord) else 0.0
+                    if bends:
+                        score = float(bends['scores'][pos])
+                        past = max(pair_past.values(), default=0.0)
+                        note = f'  bent {past:.1f}' if past > 1e-9 else ''
+                    else:
+                        score = chord_scorer.score_chord(chord, tolerance=tolerance) if len(chord) else 0.0
+                        note = ''
                     print(f'{inx}: {format_chord_cents(chord_in_cents, inx, gaps, color)}\t{" ".join(names)}\t'
-                          f'{score}')
+                          f'{score}{note}')
                 intervals = []
                 for inx1, inx2 in voice_pairs(chord_in_cents, chord_scorer.unique_pitch_classes, mask):
                     pair = np.array([chord_in_cents[inx1], chord_in_cents[inx2]])
@@ -371,16 +386,17 @@ def print_chords(version, input_file, numpy_dir, measure, tolerance,
                     best_idx = chord_scorer.find_best_interval(cent_value_delta, tolerance)[0]
                     ratio = str(atu.limit_format(tonal_diamond[best_idx])[0]).strip()
                     intervals.append((keys[tuned_pcs[inx1]], keys[tuned_pcs[inx2]],
-                                      cent_value_delta, ratio))
-                all_intervals += [(inx,) + iv for iv in intervals]
+                                      cent_value_delta, ratio,
+                                      pair_past.get((inx1, inx2), 0.0) > 1e-9))
+                all_intervals += [(inx,) + iv[:4] for iv in intervals]
                 if RATIOS and listing:
                     print(header1)
 
                     def fmt(iv, idx):
-                        n1, n2, cents_, ratio = iv
+                        n1, n2, cents_, ratio, bent = iv
                         # a ratio built on 11 or higher is marked, so the high
                         # primes can be found by eye or by grep
-                        mark = HIGH_MARK if is_high(ratio) else ' '
+                        mark = (HIGH_MARK if is_high(ratio) else ' ') + (BENT_MARK if bent else ' ')
                         return f'{idx:>2} {n1:>2} {n2:>2} {cents_:>5} {ratio:^6}{mark}'
 
                     print('  '.join(fmt(iv, i + 1) for i, iv in enumerate(intervals[:3])))
@@ -482,6 +498,7 @@ def main():
     print(f'Average score: {round(bends["avg"], 1)}, max score: {bends["mx"]}, '
           f'max chord: {shown[bends["max_chord"]]}')
     if bends['bent']:
+        # print_chords marks these chords 'bent' and their intervals with BENT_MARK.
         print(f'Out of tolerance: {bends["bent"]} chord{"s" if bends["bent"] != 1 else ""} bent, '
               f'{bends["bend"]:.1f} cents past tolerance in total, worst {bends["worst"]:.1f} '
               f'(tuner score with 1000 per bent interval: average {round(np.average(scores), 1)}, '
@@ -493,7 +510,7 @@ def main():
     intervals, n_chords = print_chords(
         chorale, path, numpy_dir, args.measure, tolerance, chord_scorer,
         tonal_diamond, keys, root, mode, cents,
-        listing=not args.histogram_only, color=color, columns=columns, sounding=sounding)
+        listing=not args.histogram_only, color=color, columns=columns, sounding=sounding, bends=bends)
     print_prime_histogram(intervals, n_chords, chorale)
 
     if PRINT_HITS_MISSES:

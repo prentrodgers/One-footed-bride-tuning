@@ -198,6 +198,8 @@ def chord_bends(cent_4n, tonal_diamond, tolerance, sounding=None):
       bend      for each of those, how far past the tolerance its worst pair is, in cents, summed
       worst     the largest of those
       chords    [(cents past, first column, columns)] for the bent chords
+      scores    each column's score, with no penalty
+      pair_past each column's {(row, row): cents past the tolerance} (negative: within it)
     A pair counts as within tolerance up to tolerance + 0.5 cents from the exact ratio: the scorer
     compares whole cents with the ratio rounded to a whole cent, and allows that much.  So a tuning in
     whole cents is bent exactly where the scorer adds its 1000."""
@@ -205,18 +207,20 @@ def chord_bends(cent_4n, tonal_diamond, tolerance, sounding=None):
     cents = np.asarray(cent_4n, dtype=float)
     whole, exact, limit_score = tonal_diamond[:, 1], 1200.0 * np.log2(tonal_diamond[:, 0]), tonal_diamond[:, 2]
     unique = atu.unique_pitch_classes_for(cents.shape[0])
-    scores, chords = np.zeros(cents.shape[1]), []
+    scores, chords, pair_past = np.zeros(cents.shape[1]), [], []
     prev = prev_mask = None
     for i in range(cents.shape[1]):
         col = cents[:, i]
         mask = None if sounding is None else sounding[:, i]
         score, past = 0.0, 0.0
+        pair_past.append({})
         for a, b in chord_report.voice_pairs(col, unique, mask):
             d = abs(float(atu.wrap600(col[a] - col[b])))
             if int(round(d)) > 0:
                 k = int(np.argmin(np.abs(whole - round(d))))
                 score += limit_score[k]
-                past = max(past, abs(d - exact[k]) - tolerance - 0.5)
+                pair_past[-1][(a, b)] = abs(d - exact[k]) - tolerance - 0.5
+                past = max(past, pair_past[-1][(a, b)])
         scores[i] = round(score, 1)
         held = prev is not None and np.array_equal(prev, col) and (mask is None or np.array_equal(prev_mask, mask))
         if held and chords and chords[-1][1] + chords[-1][2] == i:
@@ -227,7 +231,7 @@ def chord_bends(cent_4n, tonal_diamond, tolerance, sounding=None):
     return dict(avg=float(scores.mean()), mx=float(scores.max()), max_chord=int(scores.argmax()),
                 bent=len(chords),
                 bend=float(sum(c[0] for c in chords)), worst=max([c[0] for c in chords], default=0.0),
-                chords=[tuple(c) for c in chords])
+                chords=[tuple(c) for c in chords], scores=scores, pair_past=pair_past)
 
 
 GOOD_GAPSUM = 10.0          # --good_gapsum: under this, the gaps (and the bends of a placed tuning) are not heard

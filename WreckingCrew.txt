@@ -26934,4 +26934,4 @@ _____________________
                   -rw-r--r--. 1 prent prent  30K Dec  4 10:56 score_video.py
                   -rw-r--r--. 1 prent prent  24K Dec  4 10:56 chord_report.py
                   -rw-r--r--. 1 prent prent  30K Dec  4 10:56 select_best_and_render.py
-      These changes were made on the fs13 node. 
+      These changes were made on the fs1 node, not fs13 or the PVC on the pod.
