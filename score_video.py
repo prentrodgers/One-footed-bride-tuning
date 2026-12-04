@@ -374,6 +374,16 @@ def title_text(chorale, header, tail=()):
     mx = find(r'max score: ([\d.]+)')
     mxc = find(r'max chord: (\d+)')
     key = find(r'^(Key: .*)$')
+    bent = re.search(r'Out of tolerance: (\d+) chords? bent, ([\d.]+) cents past tolerance in total, '
+                     r'worst ([\d.]+)', '\n'.join(header))
+    if bent:
+        n = int(bent.group(1))
+        bent_line = (f'    Out of tolerance: {n} chord{"s" if n != 1 else ""} bent, {bent.group(2)} cents '
+                     f'past tolerance in total, worst {bent.group(3)}')
+    elif find(r'(Out of tolerance: none)'):
+        bent_line = '    Out of tolerance: no chords'
+    else:
+        bent_line = None                                   # a report from before the line existed
     lines = [
         (f'Bach Chorale {chorale.upper()}', 'big'),
         ('Tuned by Prent Rodgers', 'mid'),
@@ -389,8 +399,10 @@ def title_text(chorale, header, tail=()):
         (f'    Tonal Diamond size: {diamond}, chords: {chords}', 'body'),
         (f'    Quality metrics: Average score: {avg}, max score: {mx}, '
          f'found at max chord #: {mxc}', 'body'),
-        (f'    {key}', 'body'),
     ]
+    if bent_line:
+        lines.append((bent_line, 'body'))
+    lines.append((f'    {key}', 'body'))
     # Only when the report actually carries a SUMMARY line: a report written
     # before the histogram existed knows nothing about the primes, and saying
     # "none" for it would be a claim the file does not make.

@@ -191,7 +191,7 @@ def score_array(cent_4n, tonal_diamond, tolerance, sounding=None):
 def chord_bends(cent_4n, tonal_diamond, tolerance, sounding=None):
     """A tuning's chords against the diamond, judged on the true (fractional) intervals.
 
-    Returns dict(avg, mx, bent, bend, worst, chords):
+    Returns dict(avg, mx, max_chord, bent, bend, worst, chords):
       avg, mx   the chord average and maximum with no penalty: every pair scored as its nearest ratio,
                 picked as ChordScorer picks it.  For a tuning with no bent chord, score_array's own.
       bent      the chords with a pair past the tolerance (a chord held over several columns is one)
@@ -224,7 +224,8 @@ def chord_bends(cent_4n, tonal_diamond, tolerance, sounding=None):
         elif past > 1e-9 and not held:
             chords.append([past, i, 1])
         prev, prev_mask = col, mask
-    return dict(avg=float(scores.mean()), mx=float(scores.max()), bent=len(chords),
+    return dict(avg=float(scores.mean()), mx=float(scores.max()), max_chord=int(scores.argmax()),
+                bent=len(chords),
                 bend=float(sum(c[0] for c in chords)), worst=max([c[0] for c in chords], default=0.0),
                 chords=[tuple(c) for c in chords])
 

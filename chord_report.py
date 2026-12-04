@@ -56,7 +56,7 @@ if base_dir not in sys.path:
     sys.path.insert(0, base_dir)
 
 import adaptive_tuning_util as atu
-from select_best_and_render import collect_gaps, parse_dir_params
+from select_best_and_render import chord_bends, collect_gaps, parse_dir_params
 
 # The notebook's settings block, kept as constants: these never varied in use.
 MEASURE = 0                     # 0 means print all measures
@@ -445,7 +445,8 @@ def main():
     _, _, _chorale, root, mode, keys = atu.load_chorale_in_cents(
         chorale, numpy_dir)
 
-    cents = np.rint(np.load(path, allow_pickle=True)).astype(int)
+    true_cents = np.load(path, allow_pickle=True)          # fractional in a placed tuning
+    cents = np.rint(true_cents).astype(int)
     # Scored as the tuner scored it: one note per pitch class past four voices.
     chord_scorer = atu.ChordScorer(
         tonal_diamond, unique_pitch_classes=atu.unique_pitch_classes_for(cents.shape[0]))
@@ -473,8 +474,20 @@ def main():
     if columns is not None:
         spans = ', '.join(f'[{a}, {b})' for a, b in args.include_slice)
         print(f'excerpt: {spans}, {len(columns)} of {cents.shape[1]} columns')
-    print(f'Average score: {round(np.average(scores), 1)}, max score: {np.max(scores)}, '
-          f'max chord: {shown[np.argmax(scores)]}')
+    # The headline numbers are select_best_and_render's: every interval scored as its nearest ratio,
+    # and the chords past the tolerance counted on their own line instead of as 1000 points each.
+    # [:-1] drops the 2/1 octave row, as select_best_and_render does.
+    bends = chord_bends(np.asarray(true_cents, dtype=float)[:, shown], tonal_diamond[:-1], tolerance,
+                        None if sounding is None else sounding[:, shown])
+    print(f'Average score: {round(bends["avg"], 1)}, max score: {bends["mx"]}, '
+          f'max chord: {shown[bends["max_chord"]]}')
+    if bends['bent']:
+        print(f'Out of tolerance: {bends["bent"]} chord{"s" if bends["bent"] != 1 else ""} bent, '
+              f'{bends["bend"]:.1f} cents past tolerance in total, worst {bends["worst"]:.1f} '
+              f'(tuner score with 1000 per bent interval: average {round(np.average(scores), 1)}, '
+              f'max {np.max(scores)} at chord {shown[np.argmax(scores)]})')
+    else:
+        print('Out of tolerance: none')
 
     color = args.color == 'always' or (args.color == 'auto' and sys.stdout.isatty())
     intervals, n_chords = print_chords(

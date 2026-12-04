@@ -22433,7 +22433,7 @@ ____________________________
       Chorale tuning information:
       bwv427  bwv427_t2_r1.250_lm19-opt.npy
       Source: /home/prent/Repos/One-footed-bride-tuning/Archive/straw-man/best-tunings
-      Hyperparameters: tolerance: 2, limit_max: 19, ratio_factor: 1.25
+      Hyperparameters: tolerance: 2, limit_max: 19, ratioactor: 1.25
       Tonal Diamond size: 84, chords: 224
       Quality metrics: Average score: 51.3, max score: 93.0, found at max chord #: 2
       Key: E♭ major
@@ -26814,7 +26814,8 @@ _______________________
 
 ___________________
 11/29/26 Time to dig into those recommendations from 11/25
-      Use bwv347 - this one on fs1 Uploads/b347a_df3_t2_d03_07_t080_ap2_lm19_r1.62.mp3
+      Use bwv347 - this one on fs1 
+            scp Uploads/b347a_df3_t2_d03_07_t080_ap2_lm19_r1.62.* one-footed-bride-pod:Repos/One-footed-bride-tuning/Uploads/
       Copy the latest version of Alcorcon_Orchestra.blend to the pod PVC
             scp Alcorcon_Orchestra.blend one-footed-bride-pod:/Repos/One-footed-bride-tuning/
       Find the size of the audio file:
@@ -26859,3 +26860,78 @@ ____________________
       I take the notes of the chorale and tune them to my One Footed Bride Tuning, minimizing interval ratios. I then apply springs to draw notes in each chord towards 7-limit just intonation. The spring algorithm algorithm is loosely based on the work of microtonal theorist John deLaubenfels, as outlined in the Yahoo Tuning mailing list back around the year 2000. The result is kind of a polished One Footed Bride Tuning. In this chorale, it came out like a popular song in sone ways. 
 
       Link: https://youtu.be/0EkJV8hknGE
+
+___________________
+12/2/26 Still looking for a good video of the latest batch of completed tunings. Stored in Dm-342-353 on fs1.
+      The ones in Uploads end in q1 for the octets from --numpy_dir Archive/placed/best-tunings These are the placed variant.
+      I should see if I can create the score_video.py from them. Start with 342:
+      stem: b342a_df3_t3_d04_21_t073_ap2_lm17_r1.38
+            Uploads/b342a_df3_t3_d04_21_t073_ap2_lm17_r1.38.mp3
+      It has a nice rondo and the transition from rondo to the following sections is very nice.
+      Pipeline to make the normal video with the new formal stage:
+            scp Uploads/b342a_df3_t3_d04_21_t073_ap2_lm17_r1.38.* one-footed-bride-pod:Repos/One-footed-bride-tuning/Uploads/
+      Copy the latest version of Alcorcon_Orchestra.blend to the pod PVC
+            scp Alcorcon_Orchestra.blend one-footed-bride-pod:/Repos/One-footed-bride-tuning/
+      Find the size of the audio file:
+            ffprobe -v error -show_entries format=duration -of csv=p=0 Uploads/b342a_df3_t3_d04_21_t073_ap2_lm17_r1.38.mp3
+                  256.862025
+      Stop any already started renders:
+            ./render_farm.sh --stop
+      Here is the correct command line:
+            SHARE=1 PER_CARD="2 fs5=1 fs6=1" ARC_MAX="fs5=2000 fs6=2000" SCRIPT=concert_stage.py BLEND=Alcorcon_Orchestra.blend ./render_farm.sh --npy Uploads/b342a_df3_t3_d04_21_t073_ap2_lm17_r1.38.npy --tempo 73 --duration 256.9 --out frames_b342_orchestra_v1 --engine cycles --cycles-hw-rt --title none --count-in 3
+      When done:
+            LEAD=3 ./concert_mux.sh frames_b342_orchestra_v1 Uploads/b342a_df3_t3_d04_21_t073_ap2_lm17_r1.38.mp3 b342_recital_v1.mp4
+            
+            ssh one-footed-bride-pod ls -lth Repos/One-footed-bride-tuning/b342_recital_v1.mp4
+            cd /home/prent/Dropbox/Uploads/Dm-342-353
+            scp one-footed-bride-pod:Repos/One-footed-bride-tuning/b342_recital_v1.mp4 .
+      After this, the one with a silence at 0:39-0:40 and at 1:08-1:09. Charming. It's like three short pieces that happen to include the same introduction. 
+      Now the score_video.py which is done by calling ./make_score_videos.sh bwv{427..438}
+            # Override some variables:
+            TUNINGS=Archive/placed/best-tunings MP3=Uploads/b342q1_t3_d01_18_t060_lm17_r1.38.mp3 ./make_score_videos.sh bwv342
+      You don't need these, use the bash script instead:
+            # python chord_report.py --chorale bwv342 --input_numpy_file Archive/placed/best-tunings/bwv342_t3_r1.375_lm17-opt.npy
+            # python score_video.py --chorale bwv342 --mp3 Uploads/b342a_df3_t3_d04_21_t073_ap2_lm17_r1.38.mp3 --tempo 73 
+
+_____________________
+12/4/26 Upload the make_score_videos.sh results for BWV342. How does it handle the rests?
+      Title: Bach Original Chorale BWV342 in One Footed Bride Tuning, with the Spring Polish
+      Description: This is a note for note rendition of the Bach chorale "Chorale, Heut triumphieret Gottes Sohn" in English: "Chorale, Today God's Son Triumphs". It is performed on an octet consisting of flute & clarino (Bach Trumpet) on the soprano part, oboe & trumpet in C on alto, clarinet & trombone on tenor, and bassoon & tuba on bass. The tuning is my One Footed Bride tuning, which seeks out cent values that minimize the numerator and denominator of the ratios of each interval, while also minimizing the pitch changes of the same pitch class in adjacent notes. I recently asked Claude Code Opus to take a look at the work of John deLaubenfels and Paul Erlich described on the Yahoo tuning list many years ago
+
+      The idea is John deLaubenfels's spring method (https://www.adaptune.com/spring_method.htm: vertical, ground and horizontal springs, pain as the square of deviation). His page gives no targets or strengths, so those used here are what Claude Code Opus chose. Differences: his held notes may move at a cost, his strengths follow loudness, and he iterates; we set values based on how long held notes last, strengths follow duration, and the system is solved directly.
+
+      The results can be seen immediately in this video, which shows the notes of the score moving across the top and the ratios of the intervals and their cent values is scrolled from the bottom to the top. If you see a chord that seems a bit off, you can freeze the video and look at what the algorithm produced. For example in the first chord in measures 22 and 23 the algorithm finds a simple C major chord, number 252 at the start of measure 22. The next chord is more challenging: C major 7th, which requires 16/15, a pleasent chord, but scored relatively high at 74 due to the addition of 16+15=31 of the total score of 74. It continues to the next chord, where it simply can't find a low number ratio while keeping the E♮ close to 384 cents, so it's drawn to a tuning that the spring algorithm balances the different factors at play and comes up with a compromize between competing springs. 
+            252:  384  699 1196 1196        E♮ G♮ C♮ C♮     43.0
+            # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
+            1 E♮ G♮   315  6/5      2 E♮ C♮   388  5/4      3 E♮ C♮   388  5/4   
+            4 G♮ C♮   497  4/3      5 G♮ C♮   497  4/3      6 C♮ C♮     0  1/1   
+            256:  384  699 1196 1085        E♮ G♮ C♮ B♮     74.0
+            # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
+            1 E♮ G♮   315  6/5      2 E♮ C♮   388  5/4      3 E♮ B♮   499  4/3   
+            4 G♮ C♮   497  4/3      5 G♮ B♮   386  5/4      6 C♮ B♮   111 16/15  
+            260:  385  605 1196  878        E♮ F♯ C♮ A♮     3113.0
+            # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
+            1 E♮ F♯   220 17/15 *   2 E♮ C♮   389  5/4      3 E♮ A♮   493  4/3   
+            4 F♯ C♮   591 24/17 *   5 F♯ A♮   273  7/6      6 C♮ A♮   318  6/5  
+            264:  386  604 1095 1095        E♮ F♯ B♮ B♮     4060.0
+            # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
+            1 E♮ F♯   218 17/15 *   2 E♮ B♮   491  4/3      3 E♮ B♮   491  4/3   
+            4 F♯ B♮   491  4/3      5 F♯ B♮   491  4/3      6 B♮ B♮     0  1/1  
+      
+      I have to admit that I had not looked closely at this tuning. It's clearly non-optimal at this point. The pre-spring tuning is found using this:
+            python chord_report.py --chorale bwv342 --input_numpy_file Archive/straw-man/t3_r1.375_lm17/bwv342-opt.npy --include_slice 252 268
+      And the post-spring uses this: 
+            python chord_report.py --chorale bwv342 --input_numpy_file Archive/placed/t3_r1.375_lm17/bwv342-opt.npy --include_slice 252 268
+      Listen to them side by side:
+            python WreckingCrew_v2.py --chorale bwv342 --numpy_dir Archive/straw-man/t3_r1.375_lm17 --letter s --ensemble ensembles/bwv262-octet.yaml # This one sounds pretty sour. 
+
+      Something is really weird here. 
+            ssh one-footed-bride-pod 
+            cd Repos/One-footed-bride-tuning
+            python select_best_and_render.py --numpy_dir_root Archive/placed --chorale_list bwv{342..353} --suffix="-opt.npy" --sort_by best | grep Chorale -A7  > select_best.txt
+      I reviewed this with Claude and he is making the necessary changes to the make_score_videos.sh to ensure these bent and bend values make it to the title page of the video. I'll rerun BWV342 when he is finished.
+            ls -lth | head
+                  -rw-r--r--. 1 prent prent  30K Dec  4 10:56 score_video.py
+                  -rw-r--r--. 1 prent prent  24K Dec  4 10:56 chord_report.py
+                  -rw-r--r--. 1 prent prent  30K Dec  4 10:56 select_best_and_render.py
+      These changes were made on the fs13 node. 
