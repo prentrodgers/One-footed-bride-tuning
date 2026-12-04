@@ -10,7 +10,9 @@
 # SUFFIX keeps a second version of a chorale beside the first -- a slower
 # rendering, say -- instead of overwriting it.  MP3 pins one rendering by
 # name when the newest is not the one you mean; it takes a basename in
-# Uploads or a full path on the PVC, and suits a single chorale at a time.
+# Uploads, a repo-relative path (Uploads/b434a_....mp3) or a full path on the
+# PVC, and suits a single chorale at a time.  TUNINGS picks the directory of
+# tunings (default Archive/placed/best-tunings).
 #
 # For each chorale it finds the newest --short_repeats rendering on the PVC
 # (Uploads/b<NNN>a_*.mp3, NNN the BWV number),
@@ -30,7 +32,8 @@ cd "$(dirname "$0")"
 
 POD=${POD:-one-footed-bride-pod}
 REPO=/home/prent/Repos/One-footed-bride-tuning
-TUNINGS=Archive/straw-man/best-tunings
+# Was Archive/straw-man/best-tunings until the placed tunings (11/22/26).
+TUNINGS=${TUNINGS:-Archive/placed/best-tunings}
 WORK=${WORK:-score_videos}
 DRY_RUN=${DRY_RUN:-0}
 SUFFIX=${SUFFIX:-}
@@ -50,7 +53,7 @@ for chorale in "$@"; do
     track=${chorale#bwv}
 
     if [ -n "$MP3" ]; then
-        case "$MP3" in /*) mp3=$MP3;; *) mp3=$REPO/Uploads/$MP3;; esac
+        case "$MP3" in /*) mp3=$MP3;; */*) mp3=$REPO/$MP3;; *) mp3=$REPO/Uploads/$MP3;; esac
         ssh -n "$POD" "test -f '$mp3'" 2>/dev/null || { echo "$chorale: no $mp3 on the PVC" >&2; fail=1; continue; }
     else
         mp3=$(ssh -n "$POD" "ls -t $REPO/Uploads/b${track}a_*.mp3 2>/dev/null | head -1" 2>/dev/null)
