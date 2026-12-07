@@ -26900,32 +26900,57 @@ _____________________
 
       The idea is John deLaubenfels's spring method (https://www.adaptune.com/spring_method.htm: vertical, ground and horizontal springs, pain as the square of deviation). His page gives no targets or strengths, so those used here are what Claude Code Opus chose. Differences: his held notes may move at a cost, his strengths follow loudness, and he iterates; we set values based on how long held notes last, strengths follow duration, and the system is solved directly.
 
-      The results can be seen immediately in this video, which shows the notes of the score moving across the top and the ratios of the intervals and their cent values is scrolled from the bottom to the top. If you see a chord that seems a bit off, you can freeze the video and look at what the algorithm produced. For example in the first chord in measures 22 and 23 the algorithm finds a simple C major chord, number 252 at the start of measure 22. The next chord is more challenging: C major 7th, which requires 16/15, a pleasent chord, but scored relatively high at 74 due to the addition of 16+15=31 of the total score of 74. It continues to the next chord, where it simply can't find a low number ratio while keeping the E♮ close to 384 cents, so it's drawn to a tuning that the spring algorithm balances the different factors at play and comes up with a compromize between competing springs. 
-            252:  384  699 1196 1196        E♮ G♮ C♮ C♮     43.0
-            # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
-            1 E♮ G♮   315  6/5      2 E♮ C♮   388  5/4      3 E♮ C♮   388  5/4   
-            4 G♮ C♮   497  4/3      5 G♮ C♮   497  4/3      6 C♮ C♮     0  1/1   
-            256:  384  699 1196 1085        E♮ G♮ C♮ B♮     74.0
-            # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
-            1 E♮ G♮   315  6/5      2 E♮ C♮   388  5/4      3 E♮ B♮   499  4/3   
-            4 G♮ C♮   497  4/3      5 G♮ B♮   386  5/4      6 C♮ B♮   111 16/15  
-            260:  385  605 1196  878        E♮ F♯ C♮ A♮     3113.0
-            # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
-            1 E♮ F♯   220 17/15 *   2 E♮ C♮   389  5/4      3 E♮ A♮   493  4/3   
-            4 F♯ C♮   591 24/17 *   5 F♯ A♮   273  7/6      6 C♮ A♮   318  6/5  
-            264:  386  604 1095 1095        E♮ F♯ B♮ B♮     4060.0
-            # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
-            1 E♮ F♯   218 17/15 *   2 E♮ B♮   491  4/3      3 E♮ B♮   491  4/3   
-            4 F♯ B♮   491  4/3      5 F♯ B♮   491  4/3      6 B♮ B♮     0  1/1  
-      
-      I have to admit that I had not looked closely at this tuning. It's clearly non-optimal at this point. The pre-spring tuning is found using this:
-            python chord_report.py --chorale bwv342 --input_numpy_file Archive/straw-man/t3_r1.375_lm17/bwv342-opt.npy --include_slice 252 268
-      And the post-spring uses this: 
+      The results can be seen immediately in this video, which shows the notes of the score moving across the top and the ratios of the intervals and their cent values is scrolled from the bottom to the top. If you see a chord that seems a bit off, you can freeze the video and look at what the algorithm produced. 
+      For example for the chords in measures 22 and 23, identified as chords 252 and onward, the algorithm finds a simple C major chord, number 252 at the start of measure 22. The next chord is more challenging: C major 7th, which requires 16/15, a pleasant chord, but scored relatively high at 74 due to the addition of 16+15=31 of the total score of 74. It continues to the chord 260, where it simply can't find a low number ratio for the 493 for the E♮ to A♮, so the spring algorithm balances the competing factors and pretends that an interval of 493 cents is a ration of 4/3, since that's the closest ratio to 493, even though a 4/3 is actually 498 cents. It identifies this ratio with an exclamation point next to the 4/3 in chord 260, as well as the interval next to the 273 it identifies as 7/6, which in reality is 267 cents. It's tempering the cent values on a chord by chord basis instead of tempering the 12 notes of the scale for the entire piece.
+            The spring results in this: 
             python chord_report.py --chorale bwv342 --input_numpy_file Archive/placed/t3_r1.375_lm17/bwv342-opt.npy --include_slice 252 268
-      Listen to them side by side:
+                  #          cents       note names   chord score
+                  252:  384  699 1196 1196        E♮ G♮ C♮ C♮     43.0
+                  # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
+                  1 E♮ G♮   315  6/5       2 E♮ C♮   388  5/4       3 E♮ C♮   388  5/4    
+                  4 G♮ C♮   497  4/3       5 G♮ C♮   497  4/3       6 C♮ C♮     0  1/1    
+                  256:  384  699 1196 1085        E♮ G♮ C♮ B♮     74.0
+                  # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
+                  1 E♮ G♮   315  6/5       2 E♮ C♮   388  5/4       3 E♮ B♮   499  4/3    
+                  4 G♮ C♮   497  4/3       5 G♮ B♮   386  5/4       6 C♮ B♮   111 16/15   
+                  260:  385  605 1196  878        E♮ F♯ C♮ A♮     113.0  bent 2.5
+                  # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
+                  1 E♮ F♯   220 17/15 *    2 E♮ C♮   389  5/4       3 E♮ A♮   493  4/3   !
+                  4 F♯ C♮   591 24/17 *!   5 F♯ A♮   273  7/6   !   6 C♮ A♮   318  6/5    
+                  264:  386  604 1095 1095        E♮ F♯ B♮ B♮     60.0  bent 3.3
+                  # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
+                  1 E♮ F♯   218 17/15 *    2 E♮ B♮   491  4/3   !   3 E♮ B♮   491  4/3   !
+                  4 F♯ B♮   491  4/3   !   5 F♯ B♮   491  4/3   !   6 B♮ B♮     0  1/1     
+      Link: https://youtu.be/1r3Oj9Cx-3I
+      
+      Without the spring, we have this:
+            python chord_report.py --chorale bwv342 --input_numpy_file Archive/straw-man/t3_r1.375_lm17/bwv342-opt.npy --include_slice 252 268
+                  #          cents       note names   chord score
+                  2 cent values moved more than 1 cent from the same pitch class in the previous chord, in 1 chords: shown in red
+                  252:  381  697 1195 1195        E♮ G♮ C♮ C♮     43.0
+                  # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
+                  1 E♮ G♮   316  6/5       2 E♮ C♮   386  5/4       3 E♮ C♮   386  5/4    
+                  4 G♮ C♮   498  4/3       5 G♮ C♮   498  4/3       6 C♮ C♮     0  1/1    
+                  256:  381  697 1195 1083        E♮ G♮ C♮ B♮     74.0
+                  # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
+                  1 E♮ G♮   316  6/5       2 E♮ C♮   386  5/4       3 E♮ B♮   498  4/3    
+                  4 G♮ C♮   498  4/3       5 G♮ B♮   386  5/4       6 C♮ B♮   112 16/15   
+                  260:  381  612 1194  878        E♮ F♯ C♮ A♮     67.0
+                  # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
+                  1 E♮ F♯   231  8/7       2 E♮ C♮   387  5/4       3 E♮ A♮   497  4/3    
+                  4 F♯ C♮   582  7/5       5 F♯ A♮   266  7/6       6 C♮ A♮   316  6/5    
+                  264:  394  598 1096 1096        E♮ F♯ B♮ B♮     45.0
+                  # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
+                  1 E♮ F♯   204  9/8       2 E♮ B♮   498  4/3       3 E♮ B♮   498  4/3    
+                  4 F♯ B♮   498  4/3       5 F♯ B♮   498  4/3       6 B♮ B♮     0  1/1    
+      These are lower scores for these chords, but the rest of the chorale sounds much worse. 
+      
+      The pre-spring uses this:
+             python chord_report.py --chorale bwv342 --input_numpy_file Archive/straw-man/t3_r1.375_lm17/bwv342-opt.npy --include_slice 252 268
+      Listen to the pre-spring version from straw-man:
             python WreckingCrew_v2.py --chorale bwv342 --numpy_dir Archive/straw-man/t3_r1.375_lm17 --letter s --ensemble ensembles/bwv262-octet.yaml # This one sounds pretty sour. 
 
-      Something is really weird here. 
+      This originally pointed out a discrepancy between the select_best_and_render.py and the chord_report.py chord scores, but Claude Opus determined that there was a way to reconcile the differences by pointing out exactly which cent values exceeded the tolerance set. 
             ssh one-footed-bride-pod 
             cd Repos/One-footed-bride-tuning
             python select_best_and_render.py --numpy_dir_root Archive/placed --chorale_list bwv{342..353} --suffix="-opt.npy" --sort_by best | grep Chorale -A7  > select_best.txt
@@ -26935,3 +26960,195 @@ _____________________
                   -rw-r--r--. 1 prent prent  24K Dec  4 10:56 chord_report.py
                   -rw-r--r--. 1 prent prent  30K Dec  4 10:56 select_best_and_render.py
       These changes were made on the fs1 node, not fs13 or the PVC on the pod.
+
+      _____________________
+      What about spring_tuning.py by itself?
+      Yes — the script is spring_tuning.py, and it runs directly on fs1 in well under a minute with no cluster. I haven't run it on bwv342; these commands come from the script's own options and from how you ran it on bwv366, bwv343 and bwv351.
+
+      It has two modes for a chorale like bwv342:
+
+      Spring from a temperament (no Straw_man tuning involved). To see the trade-off first, with nothing written:
+
+            python spring_tuning.py --chorale bwv342 --sweep
+                  12-TET                 thirds and sixths 14.6  fifths  2.0 cents from just | half steps 100-100 (sd  0.0)  whole steps 200-200 (sd  0.0) | a pitch class moves  0.0 avg  0.0 max | held notes moved: 0 | 7/4 off by 31.2, 12/7 off by 33.1 | furthest note  0.0 from 12-TET | one pitch class split  0.0
+
+                  werckmeister_III       thirds and sixths 11.4  fifths  2.3 cents from just | half steps  90-108 (sd  3.7)  whole steps 192-204 (sd  4.1) | a pitch class moves  0.0 avg  0.0 max | held notes moved: 0 | 7/4 off by 35.1, 12/7 off by 36.1 | furthest note  7.8 from 12-TET | one pitch class split  0.0
+                  
+                  vrwt                   thirds and sixths 10.9  fifths  2.8 cents from just | half steps  95-108 (sd  4.0)  whole steps 195-202 (sd  2.2) | a pitch class moves  0.0 avg  0.0 max | held notes moved: 0 | 7/4 off by 35.4, 12/7 off by 36.0 | furthest note  7.9 from 12-TET | one pitch class split  0.0
+      
+      Then write one, using the same settings you used for bwv366/343/351:
+
+            python spring_tuning.py --chorale bwv342 --diamond 7 --harmony 32 --out_dir Archive/spring/d7h32
+      It created this:
+            
+            python chord_report.py --chorale bwv342 --input_numpy_file Archive/spring/d7h32/bwv342-opt.npy
+                  /home/prent/Repos/One-footed-bride-tuning/Archive/spring/d7h32
+                  tolerance: 1, limit_max: 17, tonal diamond: (66, 3), chords: 288
+                  Average score: 53.9, max score: 165.0, max chord: 212
+                  Out of tolerance: 47 chords bent, 134.3 cents past tolerance in total, worst 11.5 (tuner score with 1000 per bent interval: average 2255.3, max 6152.0 at chord 60)
+                  Key: A♮ minor
+            python chord_report.py --chorale bwv342 --input_numpy_file Archive/spring/d7h32/bwv342-opt.npy --tolerance 3 | head
+                  bwv342  bwv342-opt.npy
+                  /home/prent/Repos/One-footed-bride-tuning/Archive/spring/d7h32
+                  tolerance: 3, limit_max: 17, tonal diamond: (66, 3), chords: 288
+                  Average score: 53.9, max score: 165.0, max chord: 212
+                  Out of tolerance: 16 chords bent, 81.4 cents past tolerance in total, worst 9.5 (tuner score with 1000 per bent interval: average 720.6, max 6062.0 at chord 28)
+                  Key: A♮ minor
+            
+      I think the goal is to reduce that Out of tolerance value
+            python spring_tuning.py --chorale bwv342 --diamond 7 --harmony 64 --out_dir Archive/spring/d7h64
+            python chord_report.py --chorale bwv342 --input_numpy_file Archive/spring/d7h64/bwv342-opt.npy --tolerance 3 | head
+                  bwv342  bwv342-opt.npy
+                  /home/prent/Repos/One-footed-bride-tuning/Archive/spring/d7h64
+                  tolerance: 3, limit_max: 17, tonal diamond: (66, 3), chords: 288
+                  Average score: 52.4, max score: 165.0, max chord: 212
+                  Out of tolerance: 16 chords bent, 73.5 cents past tolerance in total, worst 8.3 (tuner score with 1000 per bent interval: average 670.5, max 6062.0 at chord 28)
+                  Key: A♮ minor
+      Try a larger set of diamond values
+            python spring_tuning.py --chorale bwv342 --diamond 16 --harmony 64 --out_dir Archive/spring/d16h64
+            python chord_report.py --chorale bwv342 --input_numpy_file Archive/spring/d16h64/bwv342-opt.npy --tolerance 3 | head
+                  bwv342  bwv342-opt.npy
+                  /home/prent/Repos/One-footed-bride-tuning/Archive/spring/d16h64
+                  tolerance: 3, limit_max: 17, tonal diamond: (66, 3), chords: 288
+                  Average score: 51.7, max score: 165.0, max chord: 212
+                  Out of tolerance: 12 chords bent, 49.7 cents past tolerance in total, worst 9.5 (tuner score with 1000 per bent interval: average 516.9, max 5139.0 at chord 60)
+                  Key: A♮ minor
+      Even higher diamond values: 19 
+            python spring_tuning.py --chorale bwv342 --diamond 19 --harmony 64 --out_dir Archive/spring/d19h64
+            python chord_report.py --chorale bwv342 --input_numpy_file Archive/spring/d19h64/bwv342-opt.npy --tolerance 3 --limit_max 19 | head
+                  /home/prent/Repos/One-footed-bride-tuning/Archive/spring/d19h64
+                  tolerance: 3, limit_max: 19, tonal diamond: (84, 3), chords: 288
+                  Average score: 54.9, max score: 211.0, max chord: 60
+                  Out of tolerance: 12 chords bent, 31.4 cents past tolerance in total, worst 6.4 (tuner score with 1000 per bent interval: average 457.6, max 5211.0 at chord 60)
+                  28 cent values moved more than 1 cent from the same pitch class in the previous chord, in 20 chords; --color always shows them in red
+      Now listen to some of them.
+            python WreckingCrew_v2.py --chorale bwv342 --numpy_dir Archive/spring/d19h64 --letter s --ensemble ensembles/bwv262-octet.yaml
+      It's easier to comprehend what's happening if I create a video:
+            TUNINGS=Archive/spring/d19h64 MP3=Uploads/b342s_d01_18_t060.mp3 TOLERANCE=3 SUFFIX=_d19h64 ./make_score_videos.sh bwv342
+      Sounds pretty damn good. I'm getting some pretty good sounding results just with the spring_tuning.py. The last run with this: 
+                  python spring_tuning.py --chorale bwv342 --diamond 19 --harmony 64 --out_dir Archive/spring/d19h64 
+      Sounds almost the same as the results of hours of work with Straw_man_tuning_v2.py and the current ray-ratchet.sh. I'm wondering if based on that result if we could reduce the number of iterations in ray-ratchet.sh and jump to the spring_tuning.py sooner.
+      Claude says I should look at --memory in spring_tuning.py. This is because we have lots of gaps in spring_tuning.py only. The argument --memory trades gaps for bends: raising it (default 1) closes the gaps but bends more chords. At 64 it leaves 4 gaps totalling 8¢ with 36 bent chords and ChordAvg 50.6; at 640 it leaves no gaps with 40 bent chords and 49.3. Worth a listen, since each run takes half a second.
+            Tuning	                              Avg	High%	Bent chords	Bend (¢)	GapSum (¢)
+            Placed t3_r1.375_lm17 (ratchet + spring)	51.1	2.6	2	      5.8	      2.7
+            Spring only, --diamond 19 --harmony 64	51.7	2.1	12	      49.7	      112.2 # <-- notice the high gapsum. 
+
+            python spring_tuning.py --chorale bwv342 --diamond 19 --harmony 64 --memory 64 --out_dir Archive/spring/d19h64m64
+            python chord_report.py --chorale bwv342 --input_numpy_file Archive/spring/d19h64m64/bwv342-opt.npy --tolerance 3 --limit_max 19 | head -n 10
+                  tolerance: 3, limit_max: 19, tonal diamond: (84, 3), chords: 288
+                  Average score: 56.7, max score: 224.0, max chord: 212
+                  Out of tolerance: 36 chords bent, 103.7 cents past tolerance in total, worst 6.4 (tuner score with 1000 per bent interval: average 1451.1, max 5195.0 at chord 212)
+                  3 cent values moved more than 1 cent from the same pitch class in the previous chord, in 3 chords; --color always shows them in red
+                  
+      This reduces the gaps, I'm told. 
+      I think I'll have to experiment with different --memory --harmony trade-offs. The --memory 64 closes most of the gaps, but at a cost of scores. I will have to listen. d19h64m1 : 28 cent values moved more than 1 cent from the same pitch class in the previous chord, in 20 chords; --color always shows them in red d19h64m64: 3 cent values moved more than 1 cent from the same pitch class in the previous chord, in 3 chords; --color always shows them in red
+      Claude obliges: 
+
+__________________
+12/5/26 Keep working on the spring arguments.  
+
+      Listening is the right test. To save you some trial runs, I swept the two dials for bwv342 (diamond 19, scored at tolerance 3, limit 17, fractional cents):
+
+                  +--harmony
+                  |	+--memory
+                  |     |	+-Gaps
+                  |     |     |	+-GapSum (¢)	
+                  |     |     |     |     +-Largest gap (¢)	
+                  |     |     |     |     |     +-Bent chords	
+                  |     |     |     |     |     |     +-Bend (¢)	
+                  |     |     |     |     |     |     |     +-ChordAvg	
+                  |     |     |     |     |     |     |     |     High%
+                  16	1	31	79.9	8.2	27	79.5	52.2	2.9
+                  16	8	10	19.0	4.0	42	132.8	52.0	2.1
+                  16	32	3	4.2	1.6	52	178.8	51.3	2.1
+                  16	64	0	0.0	0.0	57	177.7	50.5	1.2
+                  16	256	0	0.0	0.0	67	192.0	51.3	1.2
+                  64	1	37	112.2	11.3	12	49.7	51.7	2.1
+                  64	8	18	47.4	7.6	18	71.0	52.0	2.6
+                  64	32	8	17.2	4.1	30	107.1	51.4	2.1
+                  64	64	4	8.3	2.6	36	128.2	50.6	1.0
+                  64	256	0	0.0	0.0	35	128.4	49.2	0.2
+                  256	1	36	128.9	12.9	9	40.5	50.7	1.4
+                  256	8	24	78.7	10.0	12	54.3	51.9	2.4
+                  256	32	19	49.0	7.7	17	68.6	52.0	2.6
+                  256	64	16	34.9	6.0	25	85.6	51.6	2.1
+                  256	256	4	8.2	2.6	32	114.6	49.6	0.5
+      What the sweep shows:
+
+      The ratio of the two is what sets the gap count. Memory equal to harmony leaves at most about four small gaps; memory at a quarter of harmony or less leaves 16 or more.
+      Higher harmony is the cheaper way to get there. At the same ratio, harmony 256 bends fewer chords than 64, and 64 far fewer than 16. Low harmony (16) is the worst of both: the chords are loose before memory asks anything of them.
+      The worst single bend barely moves. It stays near 9¢ past tolerance in nearly every row, so raising memory spreads many more small bends around and does not create a few bad chords.
+      ChordAvg barely changes. It runs from 49.2 to 52.2 across the whole grid, so the trade is gaps against bends.
+            
+      The first is the purest chords with the most movement, the last is no movement at all, and the middle one sits between. Give each render its own --letter, since the mp3 name won't otherwise tell these apart.
+
+      a: d19h256m1 0 purest chords with the most movement
+            python spring_tuning.py --chorale bwv342 --diamond 19 --harmony 256 --memory 1   --out_dir Archive/spring/d19h256m1
+            python chord_report.py --chorale bwv342 --input_numpy_file Archive/spring/d19h256m1 --tolerance 3 --limit_max 19 | head -n 10
+                  tolerance: 3, limit_max: 19, tonal diamond: (84, 3), chords: 288
+                  Average score: 52.3, max score: 198.0, max chord: 212
+                  Out of tolerance: 9 chords bent, 32.3 cents past tolerance in total, worst 5.7 (tuner score with 1000 per bent interval: average 350.9, max 5070.0 at chord 60)
+                  29 cent values moved more than 1 cent from the same pitch class in the previous chord, in 21 chords
+            python WreckingCrew_v2.py --chorale bwv342 --numpy_dir Archive/spring/d19h256m1 --letter a --ensemble ensembles/bwv262-octet.yaml
+      b: d19h256m256 - in between a and c
+            python spring_tuning.py --chorale bwv342 --diamond 19 --harmony 256 --memory 256 --out_dir Archive/spring/d19h256m256
+            python chord_report.py --chorale bwv342 --input_numpy_file Archive/spring/d19h256m256 --tolerance 3 --limit_max 19 | head -n 10
+                  tolerance: 3, limit_max: 19, tonal diamond: (84, 3), chords: 288
+                  Average score: 54.1, max score: 142.0, max chord: 60
+                  Out of tolerance: 32 chords bent, 89.0 cents past tolerance in total, worst 6.1 (tuner score with 1000 per bent interval: average 1193.7, max 6142.0 at chord 60)
+                  2 cent values moved more than 1 cent from the same pitch class in the previous chord, in 2 chords
+            python WreckingCrew_v2.py --chorale bwv342 --numpy_dir Archive/spring/d19h256m256 --letter b --ensemble ensembles/bwv262-octet.yaml
+      c: d19h64m256 - no movement at all
+            python spring_tuning.py --chorale bwv342 --diamond 19 --harmony 64  --memory 256 --out_dir Archive/spring/d19h64m256
+            python chord_report.py --chorale bwv342 --input_numpy_file Archive/spring/d19h64m256 --tolerance 3 --limit_max 19 | head -n 10
+                  tolerance: 3, limit_max: 19, tonal diamond: (84, 3), chords: 288
+                  Average score: 56.2, max score: 125.0, max chord: 158
+                  Out of tolerance: 35 chords bent, 114.4 cents past tolerance in total, worst 6.4 (tuner score with 1000 per bent interval: average 1270.5, max 5094.0 at chord 60)
+                  0 cent values moved more than 1 cent from the same pitch class in the previous chord
+            python WreckingCrew_v2.py --chorale bwv342 --numpy_dir Archive/spring/d19h64m256 --letter c --ensemble ensembles/bwv262-octet.yaml
+
+      On the ratchet mods:
+      Where the ratchet can be cut
+      --place already stops each cell after at most two passes, so what's left is the number of passes and the number of cells.
+
+      One pass per cell: ./ray-ratchet.sh --chorales ... --place --max_passes 1. For twelve chorales that is 288 tuner passes, against 481 under the current default (your 22 Nov run replayed) and 734 in that run as it actually ran.
+      Fewer cells: none of your twelve chosen tunings in Archive/placed/best-tunings is a tolerance-1 cell (nine are t3, three are t2). Adding --tolerances 2 3 drops a third of the cells, down to 192 passes with option 1. --tolerances 3 alone would cut two-thirds but would have missed your picks for bwv347–349.
+      Spring first, ratchet only on demand: run spring_tuning.py on every chorale (seconds on fs1), listen, and send only the ones you don't like to the cluster.
+      I'd do 3 with 1 and 2 as the fallback. The evidence for 3 is one chorale: bwv342 is an easy one, and I haven't compared spring-only on a hard one like bwv366.
+
+      Evaluate on the walk today:
+            for c in bwv{330..341}; do python WreckingCrew_v2.py --chorale $c --numpy_dir Archive/spring/d19h256m256 --letter b --ensemble ensembles/bwv262-octet.yaml; done
+            scp 'one-footed-bride-pod:Repos/One-footed-bride-tuning/Uploads/b33[0-9]b_*_t060.mp3' 'one-footed-bride-pod:Repos/One-footed-bride-tuning/Uploads/b34[01]b_*_t060.mp3' .
+      I couldn't get the wild card to work, but Claude came to the rescue. The command scp doesn't do many of the conventional wild cards. 
+
+      Meanwhile I want to create a concert video of bwv346. It's sweet, and it has a nice rest in three areas, making it sound like 3 different pieces, which it is not. It's a Rondo, with a rest in the theme. 
+            scp Uploads/b346q1_t3_d01_08_t060_lm19_r1.38.mp3 one-footed-bride-pod:Repos/One-footed-bride-tuni
+ng/Uploads/b346q1_t3_d01_08_t060_lm19_r1.38.mp3
+                  b346q1_t3_d01_08_t060_lm19_r1.38.mp3                                 
+            TUNINGS=Archive/placed/best-tunings MP3=Uploads/b346q1_t3_d01_08_t060_lm19_r1.38.mp3 ./make_score_videos.sh bwv346
+      
+      Then a video of this Uploads/b346a_df3_t3_d02_43_t109_ap2_lm19_r1.38.mp3
+      stem: b346a_df3_t3_d02_43_t109_ap2_lm19_r1.38
+            Uploads/b346a_df3_t3_d02_43_t109_ap2_lm19_r1.38.mp3
+      Pipeline to make the normal video with the new formal stage:
+            scp Uploads/b346a_df3_t3_d02_43_t109_ap2_lm19_r1.38.* one-footed-bride-pod:Repos/One-footed-bride-tuning/Uploads/
+      Copy the latest version of Alcorcon_Orchestra.blend to the pod PVC
+            scp Alcorcon_Orchestra.blend one-footed-bride-pod:/Repos/One-footed-bride-tuning/
+      Find the size of the audio file:
+            ffprobe -v error -show_entries format=duration -of csv=p=0 Uploads/b346a_df3_t3_d02_43_t109_ap2_lm19_r1.38.mp3
+                  159.320800
+      Stop any already started renders:
+            ./render_farm.sh --stop
+      Here is the correct command line:
+            SHARE=1 PER_CARD="2 fs5=1 fs6=1" ARC_MAX="fs5=2000 fs6=2000" SCRIPT=concert_stage.py BLEND=Alcorcon_Orchestra.blend ./render_farm.sh --npy Uploads/b346a_df3_t3_d02_43_t109_ap2_lm19_r1.38.npy --tempo 109 --duration 159.4 --out frames_b346_orchestra_v1 --engine cycles --cycles-hw-rt --title none --count-in 3
+      When done:
+            LEAD=3 ./concert_mux.sh frames_b346_orchestra_v1 Uploads/b346a_df3_t3_d02_43_t109_ap2_lm19_r1.38.mp3 b346_recital_v1.mp4
+            
+            ssh one-footed-bride-pod ls -lth Repos/One-footed-bride-tuning/b346_recital_v1.mp4
+            cd /home/prent/Dropbox/Uploads/Dm-342-353
+            scp one-footed-bride-pod:Repos/One-footed-bride-tuning/b3426_recital_v1.mp4 .
+
+      Title: Rondo on Bach BWV346 in One Footed Bride Tuning, with the Spring Polish
+      Description: This is a short rondo, based on the first two measures of BWV346: "Chorale, Ich dank dir Gott für all Wohltat" translated as "Chorale, I thank you God for all goodness". Rondo form is A B A C A D A E A F A G, with the theme repeated six times in the short 2:43 duration. There are two rests that make it sound like three short pieces. 
+            python WreckingCrew.py --numpy_dir Archive/placed/best-tunings --cent_file_partial='-opt.npy' --articulate_gain 0.1,0.5 --chorale_list bwv346 --density_level 3 --ap 2 --rondo_section_a 0 32 --rondo_insert_a_after 75 123 143 159 175 191 --speed 1.325
+      Link: https://youtu.be/1r3Oj9Cx-3I
