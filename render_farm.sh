@@ -44,8 +44,8 @@
 #                   instead of powersave-gpu; the Ryzens stay on powersave-gpu.
 #                   Default 0 = powersave-gpu everywhere, until a render's wall
 #                   power has been measured (see the Power block below)
-#   LLM_DEPLOY=none leave the LLM server (Strata on fs5's B70s) running
-#                   (by default it is scaled to 0 for the render and back when the
+#   LLM_DEPLOY=none leave the LLM servers (Strata on fs5's B70s and on fs2's B580) running
+#                   (by default both are scaled to 0 for the render and back when the
 #                   farm finishes); or a list of namespace/deployment to scale instead
 #   STAGGER=45      seconds between pod launches
 #   SHARE=1         every process gets the WHOLE frame range and they share it out in blocks of
@@ -280,10 +280,11 @@ arc_restore() {
 # The LLM servers for OpenClaw / Open WebUI (Strata; manifests in ~/Repos/home-llm): strata-flash-next
 # (Qwen3.8-Flash-Next since 21 Nov 2026, llama.cpp before) holds most of both fs5 B70s' VRAM, which the
 # b70a/b70b slices need. (strata-swift-fs4 held the B50 on fs4 from 26 Nov until the card moved to
-# fs12 on 7 Dec 2026; it is at 0 replicas and no longer listed.) A launch scales each to 0 and notes the old replica count on the Deployment itself, so the
+# fs12 on 7 Dec 2026. Its successor strata-swift-b580, the Coder model, holds fs2's B580 and 19 GiB of
+# fs2's RAM, which b580f2 needs.) A launch scales each to 0 and notes the old replica count on the Deployment itself, so the
 # waiter or --stop (from any shell, any time later) can put it back. LLM_DEPLOY is a list of
 # namespace/deployment, separated by spaces or commas; LLM_DEPLOY=none leaves them all alone.
-LLM_DEPLOY=${LLM_DEPLOY:-vllm/strata-flash-next}
+LLM_DEPLOY=${LLM_DEPLOY:-vllm/strata-flash-next vllm/strata-swift-b580}
 LLM_NOTE=render-farm-replicas
 llm_off() {
   [ "$LLM_DEPLOY" != none ] || return 0
@@ -618,12 +619,12 @@ if [ -n "$ARC_MAX" ]; then
   fi
 fi
 
-# Free the B70s when any slice going out is on fs5 (an --only relaunch of b70a
-# included; a no-op when the launch already did it).
+# Free the B70s and fs2's B580 when any slice going out is on fs5 or fs2 (an --only
+# relaunch of b70a or b580f2 included; a no-op when the launch already did it).
 if [ "$DRYRUN" -eq 0 ]; then
   for w in "${WORKERS[@]}"; do
     read -r label node _ <<<"$w"
-    if [ "$node" = fs5 ] && { [ -z "$ONLY" ] || [[ "$ONLY" == "$label"* ]]; }; then
+    if { [ "$node" = fs5 ] || [ "$node" = fs2 ]; } && { [ -z "$ONLY" ] || [[ "$ONLY" == "$label"* ]]; }; then
       llm_off; break
     fi
   done

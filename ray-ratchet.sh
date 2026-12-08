@@ -17,7 +17,7 @@
 #     KEEP_CLUSTER=1 ./ray-ratchet.sh ...                    # leave the cluster up afterwards
 #     POWER=0        ./ray-ratchet.sh ...                    # don't touch the tuned profiles
 #     CAP_W=55       ./ray-ratchet.sh ...                    # Intel nodes capped at 55 W (default 50 since 8 Nov 2026, 40 before; 0 = turbo off, as before 22 Oct 2026)
-#     LLM_DEPLOY=none ./ray-ratchet.sh ...                   # don't scale the LLM server (Strata) off fs5 for the run
+#     LLM_DEPLOY=none ./ray-ratchet.sh ...                   # don't scale the LLM servers (Strata) off fs5 and fs2 for the run
 #
 # Chorale names take the bwv prefix (bwv428, not 428), space-separated after
 # one --chorales.  Every cell x chorale becomes a task, so one run over many
@@ -104,12 +104,13 @@ kubectl get --raw /readyz --request-timeout=10s >/dev/null 2>&1 \
 # The LLM server on fs5 (OpenClaw's model: Strata with Qwen3.8-Flash-Next since 21 Nov 2026,
 # llama.cpp with Qwen3-Coder-Next before; manifests in ~/Repos/home-llm) holds 4 CPU and 12Gi
 # there; with it up, fs5's worker cannot fit and sits Pending (10/24/26). Scaled to 0 for the
-# run -- OpenClaw falls back to its next model -- and back up by teardown().
-# LLM_DEPLOY=none to leave it alone.
-LLM_DEPLOY="${LLM_DEPLOY:-vllm/strata-flash-next}"
-LLM_NS=${LLM_DEPLOY%%/*}; LLM_NAME=${LLM_DEPLOY#*/}
+# run and back up by teardown(). Since 7 Dec 2026 its fallback, strata-swift-b580 on fs2's B580,
+# goes too: it requests 22Gi of fs2's 30, and the w12 worker there (9Gi) would sit Pending.
+# LLM_DEPLOY is a list of namespace/deployment, separated by spaces or commas;
+# LLM_DEPLOY=none leaves them all alone.
+LLM_DEPLOY="${LLM_DEPLOY:-vllm/strata-flash-next vllm/strata-swift-b580}"
 
-# The RayCluster goes, and the LLM comes back to the replica count the run noted
+# The RayCluster goes, and each LLM comes back to the replica count the run noted
 # on its Deployment (annotation ray-ratchet-replicas) when it scaled it to 0 --
 # noted there, not in this shell, so --stop from another shell can restore it.
 # Deleting the pods instead does nothing: KubeRay recreates them (9 Nov 2026).
@@ -117,13 +118,15 @@ teardown(){
     log "deleting the RayCluster (and the dashboard NodePort)"
     kubectl delete -f k8s-ray-cluster.yaml --ignore-not-found --wait=false >/dev/null
     [ "$LLM_DEPLOY" != none ] || return 0
-    n=$(kubectl -n "$LLM_NS" get deploy "$LLM_NAME" -o jsonpath='{.metadata.annotations.ray-ratchet-replicas}' 2>/dev/null || true)
-    n=${n:-${LLM_REPLICAS:-}}
-    if [ -n "$n" ] && [ "$n" != 0 ]; then
-        log "scaling $LLM_DEPLOY back to $n"
-        kubectl -n "$LLM_NS" scale deploy "$LLM_NAME" --replicas="$n" >/dev/null || true
-        kubectl -n "$LLM_NS" annotate deploy "$LLM_NAME" ray-ratchet-replicas- >/dev/null 2>&1 || true
-    fi
+    local d n
+    for d in ${LLM_DEPLOY//,/ }; do
+        n=$(kubectl -n "${d%%/*}" get deploy "${d#*/}" -o jsonpath='{.metadata.annotations.ray-ratchet-replicas}' 2>/dev/null || true)
+        if [ -n "$n" ] && [ "$n" != 0 ]; then
+            log "scaling $d back to $n"
+            kubectl -n "${d%%/*}" scale deploy "${d#*/}" --replicas="$n" >/dev/null || true
+            kubectl -n "${d%%/*}" annotate deploy "${d#*/}" ray-ratchet-replicas- >/dev/null 2>&1 || true
+        fi
+    done
 }
 
 # --stop: the end of a successful run, for a cluster a run left up (a job that
@@ -182,13 +185,17 @@ if [ "$POWER" = 1 ]; then
     CAP_W=$CAP_W ./power-save-all.sh | grep -E "all hosts|problems|FAILED|MISMATCH"
 fi
 
-if [ "$LLM_DEPLOY" != none ] &&
-   LLM_REPLICAS=$(kubectl -n "$LLM_NS" get deploy "$LLM_NAME" -o jsonpath='{.spec.replicas}' 2>/dev/null) &&
-   [ "${LLM_REPLICAS:-0}" != 0 ]; then
-    log "scaling $LLM_DEPLOY to 0 for the run (was $LLM_REPLICAS) -- fs5's worker needs the room"
-    kubectl -n "$LLM_NS" annotate deploy "$LLM_NAME" ray-ratchet-replicas="$LLM_REPLICAS" --overwrite >/dev/null
-    kubectl -n "$LLM_NS" scale deploy "$LLM_NAME" --replicas=0 >/dev/null
-    kubectl -n "$LLM_NS" wait --for=delete pod -l "app=$LLM_NAME" --timeout=120s >/dev/null 2>&1 || true
+if [ "$LLM_DEPLOY" != none ]; then
+    for d in ${LLM_DEPLOY//,/ }; do
+        n=$(kubectl -n "${d%%/*}" get deploy "${d#*/}" -o jsonpath='{.spec.replicas}' 2>/dev/null) || continue
+        [ "${n:-0}" != 0 ] || continue
+        log "scaling $d to 0 for the run (was $n) -- its node's worker needs the room"
+        kubectl -n "${d%%/*}" annotate deploy "${d#*/}" ray-ratchet-replicas="$n" --overwrite >/dev/null
+        kubectl -n "${d%%/*}" scale deploy "${d#*/}" --replicas=0 >/dev/null
+    done
+    for d in ${LLM_DEPLOY//,/ }; do
+        kubectl -n "${d%%/*}" wait --for=delete pod -l "app=${d#*/}" --timeout=120s >/dev/null 2>&1 || true
+    done
 fi
 
 # 3. the cluster
