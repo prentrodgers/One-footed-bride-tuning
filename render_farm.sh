@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # render_farm.sh — one stage render, split across every Battlemage GPU in the
-# cluster: two B70s on fs5, a B580 each on fs2, fs3, fs6 and fs9, a B50 on fs4.
+# cluster: two B70s on fs5, a B580 each on fs2, fs3, fs6 and fs9, and with B50=1
+# the B50 on fs12.
 #
 # It works because blender_stage.py's animation is procedural, not keyframed:
 # frame N is at t = N/FPS whoever renders it, so the slices need no merge step.
@@ -37,13 +38,14 @@
 #                   only those). Unset = no cap. Put back to each card's own
 #                   maximum when the farm finishes and by --stop (see Power below)
 #   IGPU=1          add the Core Ultra iGPUs (IGPU_RATE_EEVEE / IGPU_RATE_CYC)
+#   B50=1           add the B50 on fs12, the desktop (B50_RATE_EEVEE / B50_RATE_CYC)
 #   POWER=0         leave the tuned profiles alone
 #   CAP_W=40        Intel nodes on capped-gpu (turbo on, CPU package held at 40 W)
 #                   instead of powersave-gpu; the Ryzens stay on powersave-gpu.
 #                   Default 0 = powersave-gpu everywhere, until a render's wall
 #                   power has been measured (see the Power block below)
-#   LLM_DEPLOY=none leave the LLM servers (Strata on fs5's B70s and on fs4's B50) running
-#                   (by default both are scaled to 0 for the render and back when the
+#   LLM_DEPLOY=none leave the LLM server (Strata on fs5's B70s) running
+#                   (by default it is scaled to 0 for the render and back when the
 #                   farm finishes); or a list of namespace/deployment to scale instead
 #   STAGGER=45      seconds between pod launches
 #   SHARE=1         every process gets the WHOLE frame range and they share it out in blocks of
@@ -185,11 +187,21 @@ WORKERS=(
   "b580f9 fs9  8086:e20b  -           1.829  6.44"
   "b580f3 fs3  8086:e20b  -           1.740  6.66"
   "b580f2 fs2  8086:e20b  -           1.740  6.03"
-  "b50f4  fs4  8086:e212  -           2.129  9.42"
 )
-# The Core Ultra iGPUs (Xe-LPG, PCI 0x7d67), opt-in with IGPU=1. fs4 now
-# also carries the B50, so it fields two workers; each pod keeps only the
-# render node matching its own PCI id, so they do not collide. Rates probed on fs4 on 5 Sep 2026 (steady state,
+# 7 Dec 2026: the B50 moved from fs4 to fs12, the KDE desktop, where it drives
+# three monitors. fs12 has 15Gi, about half of it held by the desktop session
+# (which the kubelet does not count -- what froze fs1 on 21 Nov), and a Blender
+# process is 1-2 GB plus VRAM on the card the screens are on. So the slice is
+# opt-in with B50=1, and PER_CARD is best held down there ("3 fs12=1"). The
+# rates are the ones measured on fs4; not yet measured on fs12:
+#   B50=1 PER_CARD="3 fs12=1" ./render_farm.sh ...
+B50_RATE_EEVEE=${B50_RATE_EEVEE:-2.129}
+B50_RATE_CYC=${B50_RATE_CYC:-9.42}
+if [ "${B50:-0}" = 1 ]; then WORKERS+=(
+  "b50f12 fs12 8086:e212  -           $B50_RATE_EEVEE   $B50_RATE_CYC"
+); fi
+# The Core Ultra iGPUs (Xe-LPG, PCI 0x7d67), opt-in with IGPU=1. Each pod keeps only the
+# render node matching its own PCI id. Rates probed on fs4 on 5 Sep 2026 (steady state,
 # after the first frame's ~140 s Cycles kernel compile): a fifth of a B70
 # on Cycles, ~40% of one on EEVEE. Three of them add ~16% to the farm's
 # Cycles throughput and ~35% to EEVEE's. fs2 is left out: it is the
@@ -267,11 +279,11 @@ arc_restore() {
 
 # The LLM servers for OpenClaw / Open WebUI (Strata; manifests in ~/Repos/home-llm): strata-flash-next
 # (Qwen3.8-Flash-Next since 21 Nov 2026, llama.cpp before) holds most of both fs5 B70s' VRAM, which the
-# b70a/b70b slices need, and strata-swift-fs4 (since 26 Nov 2026) holds the B50 on fs4, which b50f4
-# needs. A launch scales each to 0 and notes the old replica count on the Deployment itself, so the
+# b70a/b70b slices need. (strata-swift-fs4 held the B50 on fs4 from 26 Nov until the card moved to
+# fs12 on 7 Dec 2026; it is at 0 replicas and no longer listed.) A launch scales each to 0 and notes the old replica count on the Deployment itself, so the
 # waiter or --stop (from any shell, any time later) can put it back. LLM_DEPLOY is a list of
 # namespace/deployment, separated by spaces or commas; LLM_DEPLOY=none leaves them all alone.
-LLM_DEPLOY=${LLM_DEPLOY:-vllm/strata-flash-next vllm/strata-swift-fs4}
+LLM_DEPLOY=${LLM_DEPLOY:-vllm/strata-flash-next}
 LLM_NOTE=render-farm-replicas
 llm_off() {
   [ "$LLM_DEPLOY" != none ] || return 0
@@ -606,12 +618,12 @@ if [ -n "$ARC_MAX" ]; then
   fi
 fi
 
-# Free the B70s and the B50 when any slice going out is on fs5 or fs4 (an --only
-# relaunch of b70a or b50f4 included; a no-op when the launch already did it).
+# Free the B70s when any slice going out is on fs5 (an --only relaunch of b70a
+# included; a no-op when the launch already did it).
 if [ "$DRYRUN" -eq 0 ]; then
   for w in "${WORKERS[@]}"; do
     read -r label node _ <<<"$w"
-    if { [ "$node" = fs5 ] || [ "$node" = fs4 ]; } && { [ -z "$ONLY" ] || [[ "$ONLY" == "$label"* ]]; }; then
+    if [ "$node" = fs5 ] && { [ -z "$ONLY" ] || [[ "$ONLY" == "$label"* ]]; }; then
       llm_off; break
     fi
   done
