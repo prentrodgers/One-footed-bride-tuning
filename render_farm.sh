@@ -281,10 +281,11 @@ arc_restore() {
 # (Qwen3.8-Flash-Next since 21 Nov 2026, llama.cpp before) holds most of both fs5 B70s' VRAM, which the
 # b70a/b70b slices need. (strata-swift-fs4 held the B50 on fs4 from 26 Nov until the card moved to
 # fs12 on 7 Dec 2026. Its successor strata-swift-b580, the Coder model, holds fs2's B580 and 19 GiB of
-# fs2's RAM, which b580f2 needs.) A launch scales each to 0 and notes the old replica count on the Deployment itself, so the
+# fs2's RAM, which b580f2 needs. Since 8 Dec 2026 OpenClaw's fallback is Qwen3-14B on fs3's B580
+# (OpenVINO, KServe), which b580f3 needs.) A launch scales each to 0 and notes the old replica count on the Deployment itself, so the
 # waiter or --stop (from any shell, any time later) can put it back. LLM_DEPLOY is a list of
 # namespace/deployment, separated by spaces or commas; LLM_DEPLOY=none leaves them all alone.
-LLM_DEPLOY=${LLM_DEPLOY:-vllm/strata-flash-next vllm/strata-swift-b580}
+LLM_DEPLOY=${LLM_DEPLOY:-vllm/strata-flash-next vllm/strata-swift-b580 default/qwen3-14b-int4-ov-predictor}
 LLM_NOTE=render-farm-replicas
 llm_off() {
   [ "$LLM_DEPLOY" != none ] || return 0
@@ -619,12 +620,12 @@ if [ -n "$ARC_MAX" ]; then
   fi
 fi
 
-# Free the B70s and fs2's B580 when any slice going out is on fs5 or fs2 (an --only
-# relaunch of b70a or b580f2 included; a no-op when the launch already did it).
+# Free the B70s and the B580s on fs2 and fs3 when any slice going out is on fs5, fs2 or fs3 (an --only
+# relaunch of b70a, b580f2 or b580f3 included; a no-op when the launch already did it).
 if [ "$DRYRUN" -eq 0 ]; then
   for w in "${WORKERS[@]}"; do
     read -r label node _ <<<"$w"
-    if { [ "$node" = fs5 ] || [ "$node" = fs2 ]; } && { [ -z "$ONLY" ] || [[ "$ONLY" == "$label"* ]]; }; then
+    if { [ "$node" = fs5 ] || [ "$node" = fs2 ] || [ "$node" = fs3 ]; } && { [ -z "$ONLY" ] || [[ "$ONLY" == "$label"* ]]; }; then
       llm_off; break
     fi
   done

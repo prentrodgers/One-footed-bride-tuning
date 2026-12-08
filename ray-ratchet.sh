@@ -106,9 +106,11 @@ kubectl get --raw /readyz --request-timeout=10s >/dev/null 2>&1 \
 # there; with it up, fs5's worker cannot fit and sits Pending (10/24/26). Scaled to 0 for the
 # run and back up by teardown(). Since 7 Dec 2026 its fallback, strata-swift-b580 on fs2's B580,
 # goes too: it requests 22Gi of fs2's 30, and the w12 worker there (9Gi) would sit Pending.
+# Since 8 Dec 2026 OpenClaw's fallback is Qwen3-14B on fs3's B580 (OpenVINO, KServe; 6G requested,
+# 10 CPU limit), which goes as well so the w8 worker on fs3 has the node to itself.
 # LLM_DEPLOY is a list of namespace/deployment, separated by spaces or commas;
 # LLM_DEPLOY=none leaves them all alone.
-LLM_DEPLOY="${LLM_DEPLOY:-vllm/strata-flash-next vllm/strata-swift-b580}"
+LLM_DEPLOY="${LLM_DEPLOY:-vllm/strata-flash-next vllm/strata-swift-b580 default/qwen3-14b-int4-ov-predictor}"
 
 # The RayCluster goes, and each LLM comes back to the replica count the run noted
 # on its Deployment (annotation ray-ratchet-replicas) when it scaled it to 0 --
