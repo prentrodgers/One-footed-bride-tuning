@@ -17,7 +17,7 @@
 #     KEEP_CLUSTER=1 ./ray-ratchet.sh ...                    # leave the cluster up afterwards
 #     POWER=0        ./ray-ratchet.sh ...                    # don't touch the tuned profiles
 #     CAP_W=55       ./ray-ratchet.sh ...                    # Intel nodes capped at 55 W (default 50 since 8 Nov 2026, 40 before; 0 = turbo off, as before 22 Oct 2026)
-#     LLM_DEPLOY=none ./ray-ratchet.sh ...                   # don't scale the LLM servers (Strata) off fs5 and fs2 for the run
+#     LLM_DEPLOY=none ./ray-ratchet.sh ...                   # don't scale the LLM servers off fs5, fs2 and fs3 for the run
 #
 # Chorale names take the bwv prefix (bwv428, not 428), space-separated after
 # one --chorales.  Every cell x chorale becomes a task, so one run over many
@@ -108,9 +108,11 @@ kubectl get --raw /readyz --request-timeout=10s >/dev/null 2>&1 \
 # goes too: it requests 22Gi of fs2's 30, and the w12 worker there (9Gi) would sit Pending.
 # Since 8 Dec 2026 OpenClaw's fallback is Qwen3-14B on fs3's B580 (OpenVINO, KServe; 6G requested,
 # 10 CPU limit), which goes as well so the w8 worker on fs3 has the node to itself.
+# Since 9 Dec 2026 OpenClaw's primary is llama-qwen4 (Qwen4 35B-A3B, llama.cpp; up to 32Gi on fs5)
+# and its first fallback llama-qwen4-b580 on fs2 (16Gi requested, about 22 GiB in use); both go too.
 # LLM_DEPLOY is a list of namespace/deployment, separated by spaces or commas;
 # LLM_DEPLOY=none leaves them all alone.
-LLM_DEPLOY="${LLM_DEPLOY:-vllm/strata-flash-next vllm/strata-swift-b580 default/qwen3-14b-int4-ov-predictor}"
+LLM_DEPLOY="${LLM_DEPLOY:-vllm/llama-qwen4 vllm/llama-qwen4-b580 vllm/strata-flash-next vllm/strata-swift-b580 default/qwen3-14b-int4-ov-predictor}"
 
 # The RayCluster goes, and each LLM comes back to the replica count the run noted
 # on its Deployment (annotation ray-ratchet-replicas) when it scaled it to 0 --
