@@ -1,0 +1,79 @@
+# Brandenburg Concerto No. 2 in F, BWV 1047, first movement, Allegro (118 bars, 4/4): one player to a part, with the
+# harpsichord part written out (right-hand chords over the bass line).
+#
+#     .venv/bin/python WreckingCrew_v2.py --chorale bwv1047-1 --numpy_dir Archive/spring/d19h256m256 --velocity_random 5 --accent 1.1 --articulate_accent 8@0.8 --letter a
+#     .venv/bin/python WreckingCrew_v2.py --chorale bwv1047-1 --temperament vrwt --velocity_random 5 --accent 1.1 --articulate_accent 8@0.8 --letter a
+#
+# Scores/bwv1047-1.mxl is bach-brandenburg-concerto-no-2-in-f-major-bwv-1047-i-allegro.mxl (MuseScore) with the
+# trumpet moved to sounding pitch (transpose_part.py --part 1 --interval P4 --fifths -1): the file
+# writes the F trumpet in C and labels it "in B flat"; it sounds a fourth above the written notes.
+#
+# The three movements are bwv1047-1, bwv1047-2 and bwv1047-3; each has its own ensemble file, alike but for the tempo.
+# Parts a movement does not have are ignored (the Andante is recorder, oboe, violin and continuo).
+#
+# Instruments: the recorder is csound voice 42 (McGill bassinett samples below C5, soprano
+# baroque recorder from C5 up).  There are no harpsichord samples: both staves of the Cembalo are the
+# baritone guitar, a plucked string.  The bass is bowed double basses (voice 40): the Violoncello
+# line at written pitch, and the Contrabasso an octave below its written notes (octave: -1), as a
+# 16-foot bass sounds.  For a cello on the Violoncello line: instrument: cello.
+#
+# Articulation: detached.  legato 0.9 with overlap_ms 0 makes every note start to fade when 90% of
+# its written length has passed; --articulate_accent (or articulate_accent: here, for the piece or
+# for one part) gives notes an accent envelope instead.
+#
+# seat: x from -1 (the audience's left) to +1 (their right), y the depth from the front.
+# volume balances the parts.
+
+tempo: 96
+legato: 0.8
+overlap_ms: 0
+long_notes:                  # notes of 2 beats or more swell and fade (e10), a little louder, and take no accent
+  beats: 2
+  envelope: 10
+  volume: 1.2
+solos:                       # the recorder has the solo theme: everyone else plays very soft
+  - part: Flauto (Flûte à bec.)
+    bars: [17-18:4.5, 60-61]   # bar 18 stops before the tutti's upbeat on the last eighth
+    others: 0.35
+parts:
+  Tromba:
+    instrument: bach trumpet
+    seat: [-0.25, 0.0]
+    volume: 1.1
+  Flauto (Flûte à bec.):
+    instrument: recorder
+    seat: [-0.75, 0.0]
+    volume: 1.1
+  Oboe:
+    instrument: oboe
+    seat: [0.25, 0.0]
+    volume: 1.2
+  Violino:
+    instrument: violin
+    seat: [0.75, 0.0]
+    volume: 1.5
+  Violino I di ripieno:
+    instrument: violin
+    seat: [-0.6, 0.6]
+    volume: 0.8
+  Violino II di ripieno:
+    instrument: violin
+    seat: [-0.3, 0.6]
+    volume: 0.8
+  Viola:
+    instrument: viola
+    seat: [0.3, 0.6]
+    volume: 0.8
+  Violoncello:
+    instrument: double bass
+    seat: [0.1, 0.4]
+    volume: 0.8
+  Contrabasso:
+    instrument: violone
+    octave: -1
+    seat: [0.6, 0.6]
+    volume: 1.1
+  Cembalo:                    # both staves: the right hand's chords and the bass line
+    instrument: baritone guitar
+    seat: [-0.05, 0.5]
+    volume: 0.4

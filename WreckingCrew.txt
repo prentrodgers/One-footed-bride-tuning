@@ -27155,3 +27155,105 @@ ng/Uploads/b346q1_t3_d01_08_t060_lm19_r1.38.mp3
 
       It's posted now. Time to write the Substack post. 
       Try to do a version of the Brandenberg in G major.
+
+_________________--
+12/10/26 What's next? Make some chorale preludes in Dn-330-341 using those chorales.
+      1. Find the rondo points
+            for c in bwv{330..341}; do echo $c ; python rondo_plan.py $c ;done 
+      Just the suggestions:
+            python WreckingCrew.py --chorale_list bwv330 --numpy_dir Archive/spring/d19h256m256 --cent_file_partial='-opt.npy' --density_level 2 --ap 3 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 95
+            python WreckingCrew.py --chorale_list bwv331 --numpy_dir Archive/spring/d19h256m256 --cent_file_partial='-opt.npy' --density_level 3 --ap 2 --articulate_gain 0.1,0.5 --rondo_section_a 0 40 --rondo_insert_a_after 79 119
+            python WreckingCrew.py --chorale_list bwv332 --numpy_dir Archive/spring/d19h256m256 --cent_file_partial='-opt.npy' --density_level 1 --ap 3 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 95
+            python WreckingCrew.py --chorale_list bwv333 --numpy_dir Archive/spring/d19h256m256 --cent_file_partial='-opt.npy' --density_level 4 --ap 1 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 95 --rondo_section_b 64 96 --rondo_insert_b_after 127
+            python WreckingCrew.py --chorale_list bwv334 --numpy_dir Archive/spring/d19h256m256 --cent_file_partial='-opt.npy' --density_level 3 --ap 2 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 95 127
+            python WreckingCrew.py --chorale_list bwv335 --numpy_dir Archive/spring/d19h256m256 --cent_file_partial='-opt.npy' --density_level 0 --ap 3 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 95
+            python WreckingCrew.py --chorale_list bwv336 --numpy_dir Archive/spring/d19h256m256 --cent_file_partial='-opt.npy' --density_level 1 --ap 4 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 95
+            python WreckingCrew.py --chorale_list bwv337 --numpy_dir Archive/spring/d19h256m256 --cent_file_partial='-opt.npy' --density_level 5 --ap 1 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 127 --rondo_section_b 64 96 --rondo_insert_b_after 159
+            python WreckingCrew.py --chorale_list bwv338 --numpy_dir Archive/spring/d19h256m256 --cent_file_partial='-opt.npy' --density_level 3 --ap 2 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 95 --rondo_section_b 64 96 --rondo_insert_b_after 127
+            python WreckingCrew.py --chorale_list bwv339 --numpy_dir Archive/spring/d19h256m256 --cent_file_partial='-opt.npy' --density_level 2 --ap 3 --articulate_gain 0.1,0.5 --rondo_section_a 0 36 --rondo_insert_a_after 75 115 155
+            python WreckingCrew.py --chorale_list bwv340 --numpy_dir Archive/spring/d19h256m256 --cent_file_partial='-opt.npy' --density_level 1 --ap 4 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 95 191 --rondo_section_b 128 160 --rondo_insert_b_after 223
+            python WreckingCrew.py --chorale_list bwv341 --numpy_dir Archive/spring/d19h256m256 --cent_file_partial='-opt.npy' --density_level 4 --ap 1 --articulate_gain 0.1,0.5 --rondo_section_a 0 44 --rondo_insert_a_after 91 --rondo_section_b 44 92 --rondo_insert_b_after 111
+
+      Should create mp3 and npy here in the pod only: Uploads/b{330..341}a*.mp3
+            cd /home/prent/Dropbox/Uploads/Dn-330-341/
+            ssh one-footed-bride-pod ls -lth Repos/One-footed-bride-tuning/Uploads/b{330..341}*.mp3
+
+      Unfortunately I can't find where I saved the runings for 330-341. I must have created them somewhere, because I have all the octet performances in Uploads
+      Not on the pod:
+            ssh one-footed-bride-pod ls -lth Repos/One-footed-bride-tuning/Archive/placed/best-tunings # no tunings for 330-341, just 342-353. That's odd. 
+            ssh one-footed-bride-pod ls -lth Repos/One-footed-bride-tuning/Uploads/b{330..341}*.mp3
+      This showed all 12 chorale octets. They were created on 12/5/26 with this.
+            for c in bwv{330..341}; do python WreckingCrew_v2.py --chorale $c --numpy_dir Archive/spring/d19h256m256 --letter b --ensemble ensembles/bwv262-octet.yaml; done
+      These are all done with just spring, no simulated annealing or Viterbi Optimization. So the actual tunings are in Archive/spring in the pod.
+            ssh one-footed-bride-pod ls -1h Repos/One-footed-bride-tuning/Archive/spring/d19h256m256/*.npy
+                  Repos/One-footed-bride-tuning/Archive/spring/d19h256m256/bwv330-opt.npy
+                  Repos/One-footed-bride-tuning/Archive/spring/d19h256m256/bwv331-opt.npy
+                  Repos/One-footed-bride-tuning/Archive/spring/d19h256m256/bwv332-opt.npy
+                  Repos/One-footed-bride-tuning/Archive/spring/d19h256m256/bwv333-opt.npy
+                  Repos/One-footed-bride-tuning/Archive/spring/d19h256m256/bwv334-opt.npy
+                  Repos/One-footed-bride-tuning/Archive/spring/d19h256m256/bwv335-opt.npy
+                  Repos/One-footed-bride-tuning/Archive/spring/d19h256m256/bwv336-opt.npy
+                  Repos/One-footed-bride-tuning/Archive/spring/d19h256m256/bwv337-opt.npy
+                  Repos/One-footed-bride-tuning/Archive/spring/d19h256m256/bwv338-opt.npy
+                  Repos/One-footed-bride-tuning/Archive/spring/d19h256m256/bwv339-opt.npy
+                  Repos/One-footed-bride-tuning/Archive/spring/d19h256m256/bwv340-opt.npy
+                  Repos/One-footed-bride-tuning/Archive/spring/d19h256m256/bwv341-opt.npy
+      2. Print the pdf of the chorale so I can see where the shorter ones exist.
+
+_____________________________
+12/11/26 Marvelous version of Brandenberg #2 here. We played, well staged.
+            https://youtu.be/VC24gV1o7XQ?si=Iji7M2eeeshN1gn0
+      Score was copied to Repos/One-footed-bride-tuning/brandenburg-concerto-no2-in-f-major-bwv-1047-bach.mxl
+      I've asked Claude Fable 5.2 Low: I'd like to see if we could make a realization with individual instruments dedicated to the task of the Brandenberg Concerto #2 with this score: brandenburg-concerto-no2-in-f-major-bwv-1047-bach.mxl in the Repos/One-footed-bride-tuning. 
+      Now he's going off on his own to tune it with VRWT spring polished.
+      Claude: The score now holds only the first movement (118 bars, nine parts), and I've made a corrected copy at Scores/bwv1047.mxl since the trumpet sat a fifth too high in the MuseScore file. Next I'm writing the ensemble file that gives each part its own instrument, then rendering. The first render is done: the full 4:57 movement in Secor's well temperament. I'm now running your spring tuning on it to get an adaptive version for comparison.
+      His summary:
+      Yes, it works: the first movement of Brandenburg 2 now renders with one instrument per part, in two tunings. I haven't listened to either, so the balance and tempo are untested by ear.
+
+      Well temperament (vrwt): 
+            Uploads/b1047a_vrwt_d05_01_t096.mp3 # sounds terrible. Way too legato. Shorten the holds a smidgen on all the notes. Needs to be much crisper. 
+      Spring-tuned from vrwt (diamond 19, harmony 256, memory 256): Uploads/b1047s_d05_01_t096.mp3
+      Both run 4:57 at 96 quarter notes a minute. The score's own mark is half note = 54, which is 108; I chose 96 as closer to typical recordings, and --tempo overrides it.
+
+      What the score holds
+      The file is the first movement only: 118 bars, nine parts. The Andante and the Allegro assai need another score.
+
+      The trumpet fix
+      The MuseScore file writes the F trumpet in C, an octave up, and labels it "in B♭". Read as written, it played in C major against everyone else's F major. I made a corrected copy, Scores/bwv1047.mxl, with every trumpet note down a fifth (opening F4 A4 C5, top note G6). Your original file at the repo root is untouched.
+
+      Instruments
+      The assignments are in ensembles/bwv1047.yaml, which the renderer picks up automatically for --chorale bwv1047.
+
+      Part	            Plays	            Notes
+      Tromba	      Bach trumpet	top two notes (F♯6, G6) are above the highest sample
+      Flauto (recorder)	flute	            no recorder samples
+      Hautbois	      oboe	
+      Violino (solo)	violin	
+      Violino I, II di ripieno
+                  	violin each	
+      Viola di ripieno	viola	
+      Violone	      cello samples at written pitch	
+                                          doubles the cello at the unison, not an octave below; nothing is sampled that low
+      Violoncello e Cembalo
+                  	cello + Bösendorfer	piano stands in for harpsichord, and plays the bass line only (no figured-bass realisation in the score)
+
+      The four soloists are seated across the front, with the ripieno strings and continuo behind. The per-part volumes in the file are my first guess at balance.
+
+      Spring tuning result
+      Thirds and sixths average 2.6 cents from just, against 11.2 in plain vrwt. The cost is that a pitch class wanders 25 cents on average and up to 54, with half steps from 71 to 125 cents. In a movement this fast and linear, that may sound like the fugues did; a lower --harmony (64) would be the next thing to try if the lines sound unsteady.
+
+      To re-render:
+
+            python WreckingCrew_v2.py --chorale bwv1047 --temperament vrwt --level_by_velocity --velocity_random 5 --accent 1
+            python WreckingCrew_v2.py --chorale bwv1047 --numpy_dir Archive/spring/d19h256m256 --letter s --level_by_velocity --velocity_random 5 --accent 1
+
+      Nothing is committed; the new files are Scores/bwv1047.mxl, ensembles/bwv1047.yaml and Archive/spring/d19h256m256/bwv1047-opt.npy.
+
+      My suggestions: This is excellent. The articulation needs some work. This is being played legato, with each note held just a bit longer than it's duration. This is on purpose for performing the chorales, but the Brandenbergs must be crisp, almost stacatto. The hold must be shorter. I don't know by how much, but I'd estimate about 10% of the duration of the notes should be reduced from the hold value. Instead of a cello playing continuo, have it played by a bowed double bass. I'd love to determine how we can use the figured bass for the harpsichord, but that's a field I know nothing about. Next we need to work on recorder and harpsichord samples. The list of the harpsichord samples are are in ~/Dropbox/csound/McGill.dat for ./McGill/Partition C/HARPSI-4+8FT/F1 through C6. The recorder list is in the McGill.dat for ./McGill/Partition E/RECRDER-BARQ/RCRD-BA/f4 through B6. They will both need to be tuned to 12-tone-equal to the nearest cent with offsets, then notated in the instrument dictionary in adaptive_tuning_util.py. In the past I've run a hand tuning using the samples.pas program in Dropbox/csound/MUSIC/samples.pas to build the sample section of ball9.csd, but if you could assist with automating that process, that would be greatly appreciated.
+
+      ensembles/bwv1047.yaml has the volume levels for the instruments. 
+            python WreckingCrew_v2.py --chorale bwv1047-1 --numpy_dir Archive/spring/d19h256m256 --velocity_random 5 --accent 1.1 --articulate_accent 8@0.8 --letter d
+            python WreckingCrew_v2.py --chorale bwv1047-2 --numpy_dir Archive/spring/d19h256m256 --velocity_random 5 --accent 1.1 --articulate_accent 8@0.8 --letter d
+            python WreckingCrew_v2.py --chorale bwv1047-3 --numpy_dir Archive/spring/d19h256m256 --velocity_random 5 --accent 1.1 --articulate_accent 8@0.8 --letter d
+      TO change the spring settings:
+            python spring_tuning.py --chorale bwv1047 --diamond 19 --harmony 64 --memory 256 --out_dir Archive/spring/d19h64m256

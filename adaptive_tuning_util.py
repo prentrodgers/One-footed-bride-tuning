@@ -207,6 +207,12 @@ def init_voice_time():
             "btrp2": {"full_name": "bach trumpet2", "start": 0, "csound_voice": 39,"time_tracker_number": 0,  "volume_factor": -1, "min_oct": 2, "max_oct": 6},
             "btrp3": {"full_name": "bach trumpet3", "start": 0, "csound_voice": 39,"time_tracker_number": 0,  "volume_factor": -1, "min_oct": 2, "max_oct": 6},
             "btrp4": {"full_name": "bach trumpet4", "start": 0, "csound_voice": 39,"time_tracker_number": 0,  "volume_factor": -1, "min_oct": 2, "max_oct": 6},
+            "dbas1": {"full_name": "double bass1", "start": 0, "csound_voice": 40,"time_tracker_number": 0,  "volume_factor": 0, "min_oct": 1, "max_oct": 4},
+            "dbas2": {"full_name": "double bass2", "start": 0, "csound_voice": 40,"time_tracker_number": 0,  "volume_factor": 0, "min_oct": 1, "max_oct": 4},
+            "recd1": {"full_name": "soprano recorder1", "start": 0, "csound_voice": 41,"time_tracker_number": 0,  "volume_factor": 0, "min_oct": 5, "max_oct": 7},
+            "recd2": {"full_name": "soprano recorder2", "start": 0, "csound_voice": 41,"time_tracker_number": 0,  "volume_factor": 0, "min_oct": 5, "max_oct": 7},
+            "alto1": {"full_name": "alto recorder1", "start": 0, "csound_voice": 42,"time_tracker_number": 0,  "volume_factor": 0, "min_oct": 3, "max_oct": 7},
+            "alto2": {"full_name": "alto recorder2", "start": 0, "csound_voice": 42,"time_tracker_number": 0,  "volume_factor": 0, "min_oct": 3, "max_oct": 7},
 
             "celp3": {"full_name": "cello pizzicato3", "start": 0, "csound_voice": 4,"time_tracker_number": 0,  "volume_factor": 1, "min_oct": 1, "max_oct": 5},
             "celp4": {"full_name": "cello pizzicato4", "start": 0, "csound_voice": 4,"time_tracker_number": 0,  "volume_factor": 1, "min_oct": 1, "max_oct": 4},

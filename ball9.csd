@@ -1480,9 +1480,63 @@ f1747 0 0 1 "./samples/Bosendor/127 emp G7-.wav" 0 0 0
 f1748 0 0 1 "./samples/Bosendor/127 emp A7-.wav" 0 0 0
 f1749 0 0 1 "./samples/Bosendor/127 emp B7-.wav" 0 0 0
 f1750 0 0 1 "./samples/Bosendor/127 emp C8-.wav" 0 0 0
+; voice 40: double bass, samples/DOUBLE BASS (add_csound_voice.py)
+f1770 0 128 -17 0 1774 13 1775 15 1776 17 1777 19 1778 21 1779 23 1780 25 1781 27 1782 31 1783 33 1784 35 1785 37 1786 39 1787 41 1788 43 1789 45 1790 47 1791 
+f1771 0 64 -2 0  12  14  16  18  20  22  24  26  30  32  34  36  38  40  42  44  46  50 
+f1772 0 64 -2 0 -7  -5  -7  -2  -2  -2  -6  -3  -6  -4  -4  -3  -7  -6  -5  -3  -6  -7  
+f1773 0 64 -2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 
+f1774 0 0 1 "samples/DOUBLE BASS/1C_m8.aiff" 0 0 0
+f1775 0 0 1 "samples/DOUBLE BASS/1D_m3.aiff" 0 0 0
+f1776 0 0 1 "samples/DOUBLE BASS/1E_m1.aiff" 0 0 0
+f1777 0 0 1 "samples/DOUBLE BASS/1F#m1.aiff" 0 0 0
+f1778 0 0 1 "samples/DOUBLE BASS/1G#p2.aiff" 0 0 0
+f1779 0 0 1 "samples/DOUBLE BASS/1A#m2.aiff" 0 0 0
+f1780 0 0 1 "samples/DOUBLE BASS/2C_m6.aiff" 0 0 0
+f1781 0 0 1 "samples/DOUBLE BASS/2D_m5.aiff" 0 0 0
+f1782 0 0 1 "samples/DOUBLE BASS/2F#m4.aiff" 0 0 0
+f1783 0 0 1 "samples/DOUBLE BASS/2G#m6.aiff" 0 0 0
+f1784 0 0 1 "samples/DOUBLE BASS/2A#m4.aiff" 0 0 0
+f1785 0 0 1 "samples/DOUBLE BASS/3C_m4.aiff" 0 0 0
+f1786 0 0 1 "samples/DOUBLE BASS/3D_m5.aiff" 0 0 0
+f1787 0 0 1 "samples/DOUBLE BASS/3E_m5.aiff" 0 0 0
+f1788 0 0 1 "samples/DOUBLE BASS/3F#m3.aiff" 0 0 0
+f1789 0 0 1 "samples/DOUBLE BASS/3G#m4.aiff" 0 0 0
+f1790 0 0 1 "samples/DOUBLE BASS/3A#m4.aiff" 0 0 0
+f1791 0 0 1 "samples/DOUBLE BASS/4D_m6.aiff" 0 0 0
+; voice 41: soprano recorder, samples/SOP.BRQ.RDRQ (add_csound_voice.py)
+f1792 0 128 -17 0 1796 61 1797 70 1798 75 1799 77 1800 79 1801 81 1802 
+f1793 0 64 -2 0  60  69  74  76  78  80  83 
+f1794 0 64 -2 0 +9  +2  +1  +4  +5  -2  +6  
+f1795 0 64 -2 0 1 1 1 1 1 1 1 
+f1796 0 0 1 "samples/SOP.BRQ.RDRQ/RCRD-BS C5.aif" 0 0 0
+f1797 0 0 1 "samples/SOP.BRQ.RDRQ/RCRD-BS A5.aif" 0 0 0
+f1798 0 0 1 "samples/SOP.BRQ.RDRQ/RCRD-BS D6.aif" 0 0 0
+f1799 0 0 1 "samples/SOP.BRQ.RDRQ/RCRD-BS E6.aif" 0 0 0
+f1800 0 0 1 "samples/SOP.BRQ.RDRQ/RCRD-BS F#6.aif" 0 0 0
+f1801 0 0 1 "samples/SOP.BRQ.RDRQ/RCRD-BS G#6.aif" 0 0 0
+f1802 0 0 1 "samples/SOP.BRQ.RDRQ/RCRD-BS B6.aif" 0 0 0
+; voice 42: alto recorder, samples/RECORDER-ALTO (add_csound_voice.py)
+f1803 0 128 -17 0 1807 42 1808 44 1809 46 1810 50 1811 54 1812 57 1813 60 1814 61 1815 70 1816 75 1817 77 1818 79 1819 81 1820 
+f1804 0 64 -2 0  41  43  45  49  53  56  59  60  69  74  76  78  80  83 
+f1805 0 64 -2 0 -7  +4  -4  -1  -2  0   +2  +9  +2  +1  +4  +5  -2  +6  
+f1806 0 64 -2 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 
+f1807 0 0 1 "samples/RECORDER-ALTO/RCRD-BN F3.aif" 0 0 0
+f1808 0 0 1 "samples/RECORDER-ALTO/RCRD-BN G3.aif" 0 0 0
+f1809 0 0 1 "samples/RECORDER-ALTO/RCRD-BN A3.aif" 0 0 0
+f1810 0 0 1 "samples/RECORDER-ALTO/RCRD-BN C#4.aif" 0 0 0
+f1811 0 0 1 "samples/RECORDER-ALTO/RCRD-BN F4.aif" 0 0 0
+f1812 0 0 1 "samples/RECORDER-ALTO/RCRD-BN G#4.aif" 0 0 0
+f1813 0 0 1 "samples/RECORDER-ALTO/RCRD-BN B4.aif" 0 0 0
+f1814 0 0 1 "samples/RECORDER-ALTO/RCRD-BS C5.aif" 0 0 0
+f1815 0 0 1 "samples/RECORDER-ALTO/RCRD-BS A5.aif" 0 0 0
+f1816 0 0 1 "samples/RECORDER-ALTO/RCRD-BS D6.aif" 0 0 0
+f1817 0 0 1 "samples/RECORDER-ALTO/RCRD-BS E6.aif" 0 0 0
+f1818 0 0 1 "samples/RECORDER-ALTO/RCRD-BS F#6.aif" 0 0 0
+f1819 0 0 1 "samples/RECORDER-ALTO/RCRD-BS G#6.aif" 0 0 0
+f1820 0 0 1 "samples/RECORDER-ALTO/RCRD-BS B6.aif" 0 0 0
 ;              1   2   3   4   5   6   7   8   9  10  11  12  13  14  15  16  17  18  19  20   21   22   23   24   25   26   27   28   29   30   31   32   33   34   35   36   37   38 
-f1 0 64 -2 0 601 630 652 667 683 705 726 742 766 787 807 830 850 872 890 909 930 953 975 999 1030 1070 1104 1130 1156 1177 1192 1212 1217 1262 1317 1363 1418 1474 1529 1585 1641 1696 1751
-f2 0 64 -2 0 1 2 2 2 2 2 2 1 2 2 2 2 2 2 2 2 2 2 2 1 1 1 1 1 2 2 2 1 5 5 5 5 5 5 5 5 5 5 2
+f1 0 64 -2 0 601 630 652 667 683 705 726 742 766 787 807 830 850 872 890 909 930 953 975 999 1030 1070 1104 1130 1156 1177 1192 1212 1217 1262 1317 1363 1418 1474 1529 1585 1641 1696 1751 1770 1792 1803
+f2 0 64 -2 0 1 2 2 2 2 2 2 1 2 2 2 2 2 2 2 2 2 2 2 1 1 1 1 1 2 2 2 1 5 5 5 5 5 5 5 5 5 5 2 2 2 2
 ;Inst Start        Dur  Vel    Ton   Oct   Voice Stere Envlp Gliss Upsamp R-Env 2nd-gl 3rd Mult Line # ; Channel
 ;p1   p2           p3   p4     p5    p6    p7    p8    p9    p10   p11    p12   p13   p14  p15; Channel
 </CsScore>

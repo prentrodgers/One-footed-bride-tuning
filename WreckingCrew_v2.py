@@ -140,6 +140,7 @@ VOICES = {
     17: ('violin, vibrato', 44, 81),
     18: ('viola, vibrato', 37, 73),
     19: ('cello, vibrato', 25, 63),
+    20: ('baritone guitar', 23, 71),
     23: ('string ensemble', 39, 75),
     24: ('bass finger piano', 7, 62),
     25: ('trumpet in C', 42, 74),
@@ -147,6 +148,9 @@ VOICES = {
     27: ('tuba', 24, 55),
     29: ('Bosendorfer', 9, 96),     # 29-38 are velocity layers: ball9.csd picks the layer from p4
     39: ('Bach trumpet', 49, 77),
+    41: ('soprano baroque recorder', 60, 83),   # McGill SOP.BRQ.RDRQ: 7 samples, C5 to B6
+    42: ('alto recorder', 41, 83),              # McGill BASSINETT F3 to B4 + SOP.BRQ.RDRQ C5 to B6: 14 samples
+    40: ('double bass', 12, 50),    # McGill DOUBLE BASS, bowed; not looped, 1.1-2.3 s a sample
 }
 
 # Instruments a part can be given: name -> (csound voice, envelope p9, octave shift, stand-in note).
@@ -158,10 +162,14 @@ INSTRUMENTS = {
     'viola': (18, 5, 0, None),
     'cello': (19, 5, 0, None),
     'gamba': (19, 5, 0, 'no viola da gamba samples: cello'),
-    'double bass': (19, 5, 0, 'no double bass samples: cello at written pitch'),
+    'double bass': (40, 5, 0, None),         # at written pitch; octave: -1 in the ensemble file for 16-foot
+    'violone': (40, 5, 0, None),
     'oboe': (15, 5, 0, None),
     'flute': (14, 5, 0, None),
-    'recorder': (14, 5, 0, 'no recorder samples: flute'),
+    'recorder': (42, 5, 0, None),            # alto recorder: bassinett samples below C5, soprano baroque from C5 up
+    'alto recorder': (42, 5, 0, None),
+    'soprano recorder': (41, 5, 0, None),    # soprano baroque recorder alone; below C5 it is the C5 sample slowed
+    'baritone guitar': (20, 0, 0, None),     # plucked: decays by itself
     'clarinet': (13, 5, 0, None),
     'bassoon': (12, 5, 0, None),
     'horn': (16, 5, 0, None),
@@ -185,7 +193,7 @@ PART_KEYWORDS = [
     ('violino piccolo', ['violino piccolo']), ('violin', ['violin']), ('violino', ['violin']),
     ('viola da gamba', ['gamba']), ('gamba', ['gamba']), ('viola', ['viola']),
     ('violoncell', ['cello']), ('cello', ['cello']),
-    ('violone', ['double bass']), ('contrabass', ['double bass']), ('double bass', ['double bass']),
+    ('violone', ['violone']), ('contrabass', ['double bass']), ('double bass', ['double bass']),
     ('continuo', ['harpsichord', 'gamba']), ('cembalo', ['harpsichord']), ('harpsichord', ['harpsichord']),
     ('piano', ['piano']), ('organ', ['organ']), ('oboe', ['oboe']), ('hautbois', ['oboe']),
     ('flauto dolce', ['recorder']), ('recorder', ['recorder']), ('flute', ['flute']), ('traverso', ['flute']),
@@ -569,9 +577,21 @@ def load_ensemble(version, path=None):
             seat: [-0.4, 0.3]          # x: -1 the audience's left .. +1 their right; y: depth
                                        # or one per player: [[-0.4, 0.0], [-0.4, 0.5]]
             velocity: 70
-            volume: 1.0                # balance against the other parts
+            volume: 1.0                # balance against the other parts; or one per player: [0.8, 0.4]
             octave: 0                  # shift, for a part written an octave from where it sounds
             pedal: true                # sustain pedal, down at each barline (default off; --pedal / --no-pedal)
+            legato: 0.8                # this part's own articulation (see below)
+        legato: 0.9                    # held length / written length (default 1.0); --legato overrides
+        overlap_ms: 0                  # how far a note sustains past the next one's start (default 30)
+        articulate_accent: 8@0.5       # accent envelopes and how often (--articulate_accent); a part may have its own
+        long_notes:                    # notes written this long or longer swell and fade instead (never an accent)
+          beats: 2                     # quarter notes
+          envelope: 10                 # ball9.csd e10, one long hump (the default)
+          volume: 1.2                  # and are this much louder (default 1.2)
+        solos:                         # while one part has the tune the others play softer
+          - part: Flauto               # part name as the score gives it
+            bars: [17-18:4.5, 60-61]   # whole bars, or bar:beat (quarter notes from 1); an end with a beat stops before it
+            others: 0.35               # the other parts' volume through those bars (default 0.35)
     """
     path = path or os.path.join(ENSEMBLE_DIR, f'{version}.yaml')
     if not os.path.exists(path):
@@ -587,6 +607,15 @@ def instruments_for(name, inst_name):
         if key in text:
             return list(insts)
     return [DEFAULT_INSTRUMENT]
+
+
+def player_volumes(name, volume, players):
+    """volume: 0.8 for the whole part, or one per player in the order of `instrument:`: [0.8, 0.4]."""
+    if isinstance(volume, (list, tuple)):
+        if len(volume) != players:
+            raise ValueError(f'part {name!r}: {len(volume)} volumes for {players} instruments')
+        return [float(x) for x in volume]
+    return [float(volume)] * players
 
 
 def plan_parts(stream, ensemble, overrides, pedal=None):
@@ -631,9 +660,57 @@ def plan_parts(stream, ensemble, overrides, pedal=None):
         else:
             down = pedal and 'piano' in insts
         parts.append(dict(name=name, instruments=insts, seat=seats[0], seats=seats, pans=pans,
-                          velocity=int(c.get('velocity', VELOCITY)), volume=float(c.get('volume', 1.0)),
-                          octave=int(c.get('octave', 0)), pedal=down))
+                          velocity=int(c.get('velocity', VELOCITY)), volumes=player_volumes(name, c.get('volume', 1.0), len(insts)),
+                          octave=int(c.get('octave', 0)), pedal=down,
+                          **{k: float(c[k]) for k in ('legato', 'overlap_ms') if k in c},
+                          **({'accent': parse_accent(c['articulate_accent'])} if 'articulate_accent' in c else {})))
     return parts
+
+
+def long_note_plan(ensemble):
+    """The ensemble file's `long_notes:` as (beats, envelope, volume), or None."""
+    c = ensemble.get('long_notes')
+    if not c:
+        return None
+    if not isinstance(c, dict):
+        c = {'beats': c}
+    env = int(c.get('envelope', 10))
+    if not 0 <= env <= 37:
+        raise SystemExit(f'long_notes: ball9.csd has no envelope e{env}')
+    return float(c.get('beats', 2)), env, float(c.get('volume', 1.2))
+
+
+def solo_plan(stream, ensemble, first, spq=4):
+    """The ensemble file's `solos:` as [(first slot, end slot, part name, others' volume)], slots
+    counted from the first note as build_notes counts them."""
+    solos = ensemble.get('solos') or []
+    if not solos:
+        return []
+    names = {name for name, _ in part_names(stream)}
+    measures = list(stream.parts[0].getElementsByClass('Measure'))
+    at = {m.number: (float(m.getOffsetInHierarchy(stream.parts[0])), float(m.quarterLength)) for m in measures}
+
+    def place(text, end):
+        bar, _, beat = str(text).strip().partition(':')
+        if int(bar) not in at:
+            raise SystemExit(f'solos: the score has no bar {bar}')
+        offset, length = at[int(bar)]
+        if beat:
+            offset += float(beat) - 1
+        elif end:
+            offset += length
+        return _slot(offset, spq) - first
+
+    plan = []
+    for solo in solos:
+        name = solo.get('part')
+        if name not in names:
+            raise SystemExit(f'solos: no part {name!r}; the score has {", ".join(sorted(names))}')
+        bars = solo.get('bars') or []
+        for span in ([bars] if isinstance(bars, (str, int)) else bars):
+            a, _, b = str(span).partition('-')
+            plan.append((place(a, False), place(b or a, True), name, float(solo.get('others', 0.35))))
+    return plan
 
 
 def barlines(stream, first, spq=4):
@@ -816,6 +893,8 @@ def fade_fraction(p9):
     p9 = int(round(p9))
     if p9 in RELEASE_AT:
         return RELEASE_AT[p9]
+    if p9 >= 0:
+        return 1.0          # an accent envelope (--articulate_accent): it shapes the whole of p3
     return (298 - p9 - ENV_TABLE_START) / ENV_TABLE_SIZE
 
 
@@ -836,6 +915,24 @@ def damper_tables(indexes):
     return lines
 
 
+def parse_accent(spec):
+    """--articulate_accent '8@0.25' -> ((8,), 0.25), as WreckingCrew.py reads it: the envelope shapes
+    (ball9.csd's e numbers) and how often a note draws one.  No '@': 0.2.  none / off / '': ((), 0.0)."""
+    spec = str(spec if spec is not None else 'none').strip()
+    if spec.lower() in ('none', 'off', ''):
+        return (), 0.0
+    names, _, prob = spec.partition('@')
+    try:
+        envs = tuple(int(e) for e in names.split(',') if e.strip())
+        chance = float(prob) if prob.strip() else 0.2
+    except ValueError:
+        raise SystemExit(f"--articulate_accent: {spec!r} is not like '8@0.25' or '8,14@1'")
+    for e in envs:
+        if not 0 <= e <= 37:
+            raise SystemExit(f'--articulate_accent: ball9.csd has no envelope e{e}')
+    return envs, min(max(chance, 0.0), 1.0)
+
+
 def sounding_end(start, written_end, part, midi, args, ms, bars, strikes, spq=4):
     """Beat at which a note's envelope starts to fade (the dampers fall, or the player lets go).
 
@@ -845,7 +942,7 @@ def sounding_end(start, written_end, part, midi, args, ms, bars, strikes, spq=4)
     bars and strikes are slots, spq to a beat.
     """
     if not part['pedal'] or not bars:
-        return start + (written_end - start) * args.legato + getattr(args, 'overlap_ms', OVERLAP_MS) * ms
+        return start + (written_end - start) * part.get('legato', args.legato) + part.get('overlap_ms', getattr(args, 'overlap_ms', OVERLAP_MS)) * ms
     slot = written_end * spq
     bar = next((x for x in bars if x >= slot - 1e-9), bars[-1])
     end = max(bar / spq - PEDAL_LIFT_MS * ms, written_end - PEDAL_LIFT_MS * ms)
@@ -872,7 +969,8 @@ def note_velocity(base, slot, downbeats, spread, rng, accent=None):
 
 
 def build_notes(rows, tuning, first, parts, args, glides, report, tempo=DEFAULT_TEMPO, bars=None,
-                downbeats=None, ending=None, spq=4, ornaments=None, arpeggios=None):
+                downbeats=None, ending=None, spq=4, ornaments=None, arpeggios=None, long_notes=None,
+                solos=None):
     """The (n, 15) p-field array, one row per note per player, sorted by start time.
 
     Columns as in WreckingCrew.py's features array (ball9.csd p1..p15):
@@ -884,7 +982,8 @@ def build_notes(rows, tuning, first, parts, args, glides, report, tempo=DEFAULT_
     the written note (see sounding_end).  bars: barline slots, from barlines(),
     with the piece's end appended; needed only for pedalled parts.  spq: slots per
     beat of the rows and the tuning (atu.slots_per_quarter).  ornaments: the map
-    from ornaments(), played as pitch steps in the note's glide table.
+    from ornaments(), played as pitch steps in the note's glide table.  long_notes:
+    (beats, envelope, volume) from long_note_plan(); solos: the list from solo_plan().
     """
     ms = tempo / 60000.0                                  # beats per millisecond
     glide_len = max(1, round(args.glide_slots * spq / 4))  # --glide_slots counts sixteenths
@@ -902,6 +1001,9 @@ def build_notes(rows, tuning, first, parts, args, glides, report, tempo=DEFAULT_
     # Its own stream, so turning the delays on or off leaves --velocity_random's draws alone.
     delay_max = float(getattr(args, 'double_delay_ms', 0) or 0) * ms
     delay_rng = np.random.default_rng([getattr(args, 'seed', 0), 1])
+    # --articulate_accent: its own stream too, one draw for every note of every sustained player.
+    accent_rng = np.random.default_rng([getattr(args, 'seed', 0), 3])
+    accent_all = parse_accent(getattr(args, 'articulate_accent', None))
     # --rubato_ms: every onset in the score (all parts, all players) a random 0 to MAX ms late, so a chord
     # stays together, as one player's hands would; never more than RUBATO_GAP of the way to the next onset,
     # so fast notes keep their order. Its own stream again, so it changes no other draw.
@@ -941,7 +1043,32 @@ def build_notes(rows, tuning, first, parts, args, glides, report, tempo=DEFAULT_
                     # Still sounding at the end of the piece: hold through the fermata, then die away.
                     end = max(end, ending['end']) + ending['extra']
                     release_ms = ending['release_ms']
-                if env == 0 and release_ms > 0:
+                acc_envs, acc_prob = part.get('accent', accent_all)
+                accented = bool(acc_envs) and not part['pedal'] and accent_rng.random() < acc_prob \
+                    and release_ms == getattr(args, 'release_ms', RELEASE_MS)
+                pick = int(acc_envs[accent_rng.integers(len(acc_envs))]) if accented else None
+                gain = 1.0
+                for s0, s1, solo_name, others in solos or ():
+                    if s0 <= c0 < s1 and part['name'] != solo_name:
+                        gain = min(gain, others)
+                        report['softened'] = report.get('softened', 0) + 1
+                        break
+                if long_notes and env != 0 and not part['pedal'] and (c1 - c0) / spq >= long_notes[0] \
+                        and release_ms == getattr(args, 'release_ms', RELEASE_MS):
+                    # A long held note: it swells and fades over its whole written length, a little
+                    # louder, and never takes an accent shape.
+                    p9 = long_notes[1]
+                    dur = max(c1 / spq - start, 0.01)
+                    gain *= long_notes[2]
+                    report['long'] = report.get('long', 0) + 1
+                elif accented:
+                    # An accent shape in place of the player's own envelope: it falls to nothing by
+                    # the end of p3, so p3 is the written length (times --legato) and no more, and
+                    # the note is over when the next one starts.
+                    p9 = pick
+                    dur = max((c1 / spq - start) * part.get('legato', getattr(args, 'legato', None) or 1.0), 0.01)
+                    report['accented'] = report.get('accented', 0) + 1
+                elif env == 0 and release_ms > 0:
                     # Fade point on the 1024ths grid, p3 chosen so it falls exactly at `end`.
                     held = end - start
                     idx = int(round(ENV_TABLE_SIZE * held / (held + release_ms * ms)))
@@ -995,7 +1122,7 @@ def build_notes(rows, tuning, first, parts, args, glides, report, tempo=DEFAULT_
                     start += delay_rng.uniform(0.0, delay_max)
                     report['delayed'] = report.get('delayed', 0) + 1
                 notes.append([1, start, dur, vel, cents, octave, voice, pan, p9, table,
-                              0, p9, 0, 0, part['volume'] * level])
+                              0, p9, 0, 0, (part['volumes'][k] if 'volumes' in part else part['volume']) * level * gain])
     notes.sort(key=lambda r: (r[1], r[6], -r[5], -r[4]))
     return np.array(notes, dtype=float)
 
@@ -1019,7 +1146,7 @@ def write_csd(notes, glides, tempo, path):
         f.write('\n; WreckingCrew_v2: glide tables\n')
         for line in glides.lines():
             f.write(line + '\n')
-        dampers = {298 - int(round(p)) - ENV_TABLE_START for p in notes[:, 8] if int(round(p)) not in RELEASE_AT}
+        dampers = {298 - int(round(p)) - ENV_TABLE_START for p in notes[:, 8] if int(round(p)) < 0}   # damper p9s are negative; 0-37 are ball9.csd's own
         if dampers:
             f.write('; WreckingCrew_v2: damper envelopes (p9 = 298 - table)\n')
             for line in damper_tables(dampers):
@@ -1120,6 +1247,19 @@ def render(args):
     ensemble = load_ensemble(version, args.ensemble)
     overrides = dict(o.split('=', 1) for o in args.instrument)
     parts = plan_parts(stream, ensemble, overrides, pedal=args.pedal)
+    # Articulation: the command line, else the ensemble file, else legato (1.0, 30 ms overlap).
+    # A part's own legato / overlap_ms in the file applies only when the command line is silent.
+    for key, default in (('legato', 1.0), ('overlap_ms', OVERLAP_MS)):
+        if getattr(args, key, None) is None:
+            setattr(args, key, float(ensemble.get(key, default)))
+        else:
+            for part in parts:
+                part.pop(key, None)
+    if getattr(args, 'articulate_accent', None) is None:
+        args.articulate_accent = str(ensemble.get('articulate_accent', 'none'))
+    else:
+        for part in parts:
+            part.pop('accent', None)
     if getattr(args, 'velocity', None) is not None:
         for part in parts:
             part['velocity'] = args.velocity
@@ -1169,11 +1309,21 @@ def render(args):
     notes = build_notes(rows, tuning, first, parts, args, glides, report, tempo=tempo, bars=bars,
                         downbeats=downbeats, ending=ending, spq=spq,
                         ornaments=written if args.ornaments else None,
-                        arpeggios=arpeggios(stream, spq, args.arpeggio, args.seed) if args.arpeggio != 'off' else None)
+                        arpeggios=arpeggios(stream, spq, args.arpeggio, args.seed) if args.arpeggio != 'off' else None,
+                        long_notes=long_note_plan(ensemble), solos=solo_plan(stream, ensemble, first, spq))
     struck = any(INSTRUMENTS[i][1] == 0 for x in parts for i in x['instruments'])
     print(f'ending: the last chord {"has a fermata, held %gx, " % args.fermata if ending["fermata"] else ""}'
           f'sounds to beat {ending["end"] + ending["extra"]:g}'
           + (f', then dies away over {ending["release_ms"]:g} ms' if struck else ''))
+    if report.get('accented'):
+        print(f'articulation: {report["accented"]} of {len(notes)} notes given an accent envelope '
+              f'(--articulate_accent {args.articulate_accent}; parts may have their own)')
+    if report.get('long'):
+        beats, env, vol = long_note_plan(ensemble)
+        print(f'long notes: {report["long"]} notes of {beats:g} beats or more swell and fade (e{env}), volume x{vol:g}')
+    if report.get('softened'):
+        print(f'solos: {report["softened"]} notes of the other parts played softer ('
+              + ', '.join(f'{name} beats {a / spq:g}-{b / spq:g} x{o:g}' for a, b, name, o in solo_plan(stream, ensemble, first, spq)) + ')')
     accent = args.velocity_random / 2 if args.accent is None else args.accent
     if args.velocity_random or accent:
         vels, counts = np.unique(notes[:, 3], return_counts=True)
@@ -1259,10 +1409,19 @@ def main(argv=None):
     ap.add_argument('--ensemble', default=None, help='ensemble YAML (default ensembles/<chorale>.yaml)')
     ap.add_argument('--instrument', action='append', default=[], metavar='PART=INSTRUMENT',
                     help='give a part (by name or number from 1) an instrument; repeatable')
-    ap.add_argument('--legato', type=float, default=1.0,
-                    help='held length / written length, before the overlap (pedalled parts ignore it)')
-    ap.add_argument('--overlap_ms', type=float, default=OVERLAP_MS,
-                    help='a note holds this long past the next one\'s start before it fades (default %(default)g)')
+    ap.add_argument('--legato', type=float, default=None,
+                    help='held length / written length, before the overlap (pedalled parts ignore it). '
+                         'Default: the ensemble file\'s legato, else 1.0. 0.9 with --overlap_ms 0 is detached: '
+                         'each note starts to fade 10%% before the next begins')
+    ap.add_argument('--overlap_ms', type=float, default=None,
+                    help='a note holds this long past the next one\'s start before it fades '
+                         f'(default: the ensemble file\'s overlap_ms, else {OVERLAP_MS:g})')
+    ap.add_argument('--articulate_accent', default=None, metavar='ENVELOPES@PROBABILITY',
+                    help="as in WreckingCrew.py: accent envelope shapes in place of the sustained one, and how "
+                         "often a note draws one, e.g. 8@0.25, 8@1 (every note), 8,13@0.5. e8 is 'hit and drop "
+                         "most': a full-level attack that falls to half by mid-note and to zero at the end; "
+                         "e11-e15 hit and sustain 3/4, 2/3, 1/2, 1/4, 1/5 of the note. Every part but pedalled ones. "
+                         "Default: the ensemble file's articulate_accent, else none")
     ap.add_argument('--pedal', action=argparse.BooleanOptionalAction, default=None,
                     help='sustain pedal for piano parts, down at each barline; --no-pedal overrides the '
                          'ensemble file. Default: off, unless the ensemble file gives a part pedal: true')

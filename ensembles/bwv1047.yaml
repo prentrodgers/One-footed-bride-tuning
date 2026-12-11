@@ -1,0 +1,73 @@
+# Brandenburg Concerto No. 2 in F, BWV 1047, first movement (118 bars, 2/2): one player to a part.
+#
+#     .venv/bin/python WreckingCrew_v2.py --chorale bwv1047 --temperament vrwt --level_by_velocity
+#     .venv/bin/python WreckingCrew_v2.py --chorale bwv1047 --numpy_dir Archive/spring/d19h64 --letter s
+#
+# Scores/bwv1047.mxl is brandenburg-concerto-no2-in-f-major-bwv-1047-bach.mxl (MuseScore) with the
+# trumpet moved to sounding pitch: the file writes the F trumpet in C, an octave up under an 8va
+# clef, and labels it "in B flat".  It sounds a fifth below those written notes (F4 A4 C5 at the
+# start, G6 at the top), so the copy has every trumpet note down a fifth and a one-flat signature.
+#
+# The recorder is the McGill soprano baroque recorder (csound voice 41: seven samples, C5 to B6, so
+# the part's notes from F4 to B4 are the C5 sample slowed down).  There are no harpsichord samples:
+# the cembalo is the baritone guitar, a plucked string, playing the bass line only (the score has
+# no realised figures).
+#
+# The bass is two bowed double basses (McGill DOUBLE BASS, csound voice 40): the violone sounding an
+# octave below its written notes, as a 16-foot violone does (octave: -1), and the continuo line at
+# written pitch with the guitar.  For a cello on the continuo line: instrument: [cello, baritone guitar].
+#
+# Articulation: detached.  legato 0.9 with overlap_ms 0 makes every note start to fade when 90% of
+# its written length has passed (the chorales' default is 1.0 and 30 ms: each note held into the
+# next).  --legato 0.8 on the command line is crisper still; a part can have its own legato: too.
+#
+# Sounding ranges (MIDI) against the samples: trumpet 65-91 (Bach trumpet 61-89), recorder 65-91
+# (recorder 72-95), oboe 60-86 (58-88), solo violin 55-88 (56-93), viola 48-76 (49-85), continuo
+# 36-62 and violone 24-50 (double bass 24-62).  A note outside its range still plays, from the
+# nearest sample.
+#
+# seat: x from -1 (the audience's left) to +1 (their right), y the depth from the front.  The four
+# soloists stand in front; the ripieno strings sit behind them, the continuo in the middle.
+# volume balances the parts: the concertino a little forward, the bass doubled by three players.
+
+tempo: 96
+legato: 0.9
+overlap_ms: 0
+parts:
+  Tromba.:
+    instrument: bach trumpet
+    seat: [-0.25, 0.0]
+    volume: 1.1
+  Flauto. (Flûte à bec.):
+    instrument: recorder
+    seat: [-0.75, 0.0]
+    volume: 1.5
+  Hautbois.:
+    instrument: oboe
+    seat: [0.25, 0.0]
+    volume: 1.2
+  Violino.:
+    instrument: violin
+    seat: [0.75, 0.0]
+    volume: 1.3
+  Violino I di ripieno.:
+    instrument: violin
+    seat: [-0.6, 0.6]
+    volume: 0.8
+  Violino II di ripieno.:
+    instrument: violin
+    seat: [-0.3, 0.6]
+    volume: 0.8
+  Viola di ripieno.:
+    instrument: viola
+    seat: [0.3, 0.6]
+    volume: 0.8
+  Violone di ripieno.:
+    instrument: violone
+    octave: -1
+    seat: [0.6, 0.6]
+    volume: 0.8
+  Violoncello e Cembalo all uninsono.:
+    instrument: [double bass, baritone guitar]
+    seat: [[0.1, 0.4], [-0.05, 0.5]]
+    volume: [0.8, 0.4]        # the bass, then the guitar
