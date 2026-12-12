@@ -30,10 +30,21 @@ overlap_ms: 0
 long_notes:                  # notes of 2 beats or more swell and fade (e10), a little louder, and take no accent
   beats: 2
   envelope: 10
-  volume: 1.2
-solos:                       # the recorder has the solo theme: everyone else plays very soft
+  volume: 1.1
+solos:                       # a soloist has the two-bar solo theme: everyone else plays very soft.
+                             # bar:beat counts quarter notes from 1. Each solo starts on the upbeat (the
+                             # last eighth of the bar before) and stops before the tutti's upbeat.
+  - part: Violino
+    bars: ["8:4.5-10:4.5", 62-63]
+    others: 0.35
+  - part: Oboe
+    bars: ["12:4.5-14:4.5", 64-65]
+    others: 0.35
   - part: Flauto (Flûte à bec.)
-    bars: [17-18:4.5, 60-61]   # bar 18 stops before the tutti's upbeat on the last eighth
+    bars: ["16:4.5-18:4.5", "59:4.5-61"]
+    others: 0.35
+  - part: Tromba
+    bars: ["20:4.5-22:4.5", "28:4.5-30:4.5", "66-67:4.5"]
     others: 0.35
 parts:
   Tromba:
@@ -43,7 +54,7 @@ parts:
   Flauto (Flûte à bec.):
     instrument: recorder
     seat: [-0.75, 0.0]
-    volume: 1.1
+    volume: 1.0
   Oboe:
     instrument: oboe
     seat: [0.25, 0.0]
@@ -51,23 +62,23 @@ parts:
   Violino:
     instrument: violin
     seat: [0.75, 0.0]
-    volume: 1.5
+    volume: 2.0
   Violino I di ripieno:
     instrument: violin
     seat: [-0.6, 0.6]
-    volume: 0.8
+    volume: 0.7
   Violino II di ripieno:
     instrument: violin
     seat: [-0.3, 0.6]
-    volume: 0.8
+    volume: 0.7
   Viola:
     instrument: viola
     seat: [0.3, 0.6]
-    volume: 0.8
+    volume: 0.7
   Violoncello:
     instrument: double bass
     seat: [0.1, 0.4]
-    volume: 0.8
+    volume: 1.0
   Contrabasso:
     instrument: violone
     octave: -1
@@ -76,4 +87,4 @@ parts:
   Cembalo:                    # both staves: the right hand's chords and the bass line
     instrument: baritone guitar
     seat: [-0.05, 0.5]
-    volume: 0.4
+    volume: 0.6

@@ -89,3 +89,5 @@ k8s-jobs/
 # built by concert_people.py / concert_orchestra.py; copied to the PVC by scp for a render
 Alcorcon_Orchestra.blend
 Orchestra_People.blend
+Alcorcon_Brandenburg.blend
+Brandenburg_People.blend

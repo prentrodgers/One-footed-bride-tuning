@@ -52,6 +52,29 @@ def tempo_of(stem):
     return float(m.group(1))
 
 
+def beat_clock(stem, tempo):
+    """beats -> seconds for a piece: beats * 60 / tempo, or through a ritardando when WreckingCrew_v2.py
+    left Uploads/<piece>.tempo.json beside it ({"tempo": 104, "ritardando": [first beat, last beat, final tempo]}):
+    the tempo falls in a straight line between the two beats and stays at the final tempo."""
+    import math
+    rit = None
+    if os.path.exists(stem + ".tempo.json"):
+        with open(stem + ".tempo.json") as f:
+            spec = json.load(f)
+        tempo, rit = float(spec.get("tempo", tempo)), spec.get("ritardando")
+
+    def clock(beats):
+        beats = np.asarray(beats, dtype=float)
+        if not rit:
+            return beats * 60.0 / tempo
+        b0, b1, t1 = rit
+        slope = (t1 - tempo) / (b1 - b0)
+        upto = np.clip(beats, b0, b1)
+        ramp = 60.0 / slope * np.log((tempo + slope * (upto - b0)) / tempo)
+        return np.minimum(beats, b0) * 60.0 / tempo + ramp + np.maximum(beats - b1, 0.0) * 60.0 / t1
+    return clock
+
+
 def default_title(stems):
     """The WTC heading for one prelude, one fugue, or the pair (concert_title.heading_for)."""
     import concert_title as ct
@@ -111,9 +134,10 @@ def main():
     arrs = []
     for s, tempo, p in zip(stems, tempos, pieces):
         a = np.load(s + ".npy").astype(float).copy()
-        k = 60.0 / tempo
-        a[:, 1] = a[:, 1] * k + (p["start"] - music_start)
-        a[:, 2] = a[:, 2] * k
+        clock = beat_clock(s, tempo)
+        t0, t1 = clock(a[:, 1]), clock(a[:, 1] + a[:, 2])
+        a[:, 1] = t0 + (p["start"] - music_start)
+        a[:, 2] = t1 - t0
         arrs.append(a)
     notes = np.concatenate(arrs)
     notes = notes[np.argsort(notes[:, 1], kind="stable")]

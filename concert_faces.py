@@ -44,6 +44,10 @@ STYLES = {
     "Marimba 2": ("short", None), "Finger Piano 2": ("bob", None),
     "Violin 2": ("bob", None), "Cello 2": ("short", "full"), "Flute 2": ("ponytail", None), "Trumpet 2": ("bald", None),
     "Oboe 2": ("bob", None), "Clarinet 2": ("short", None), "Bassoon 2": ("short", "full"),
+    "Violin 3": ("ponytail", None), "Recorder": ("long", None), "Double Bass": ("short", "full"),
+    "Harpsichord": ("bun", None),
+    "Violin 4": ("short", None), "Violin 5": ("bob", None), "Viola 2": ("short", "full"), "Viola 3": ("bun", None),
+    "Viola 4": ("short", None),
 }
 IRIS = [(0.16, 0.08, 0.03), (0.10, 0.22, 0.42), (0.12, 0.24, 0.10), (0.22, 0.14, 0.05), (0.06, 0.035, 0.02),
         (0.18, 0.20, 0.24)]

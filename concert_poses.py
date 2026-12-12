@@ -48,13 +48,22 @@ PLAYERS = {
     # (concert_stage.SECTIONS). KIND, below, says whose copy each is.
     "Violin 2": (19, 0.0, 0.04), "Cello 2": (20, 0.12, 0.15), "Flute 2": (21, 0.0, 0.04), "Trumpet 2": (22, 0.0, 0.04),
     "Oboe 2": (23, 0.0, 0.04), "Clarinet 2": (24, 0.0, 0.04), "Bassoon 2": (25, 0.02, 0.20),
+    # the Brandenburg stage (concert_brandenburg.py): a third violinist, a recorder (a clarinettist's hands
+    # on a recorder), a double bass (a cellist's on a bigger instrument) and a harpsichord (a pianist's)
+    "Violin 3": (26, 0.0, 0.04), "Recorder": (27, 0.0, 0.04), "Double Bass": (28, 0.10, 0.15),
+    "Harpsichord": (29, 0.08, 0.10),
+    # its ripieno desks: two violins to a part, four violas
+    "Violin 4": (30, 0.0, 0.04), "Violin 5": (31, 0.0, 0.04),
+    "Viola 2": (32, 0.0, 0.04), "Viola 3": (33, 0.0, 0.04), "Viola 4": (34, 0.0, 0.04),
 }
 # A second desk -> the player it copies. Every table in these modules that is keyed by player (a dict, a
 # set or a tuple of names) gets the copy's name beside the original's by alias_tables(), so a second desk
 # is built, posed and filmed by the code written for the first; kind(key) is for the few places that
 # compare a name outright.
 KIND = {"Violin 2": "Violin", "Cello 2": "Cello", "Flute 2": "Flute", "Trumpet 2": "Trumpet",
-        "Oboe 2": "Oboe", "Clarinet 2": "Clarinet", "Bassoon 2": "Bassoon"}
+        "Oboe 2": "Oboe", "Clarinet 2": "Clarinet", "Bassoon 2": "Bassoon",
+        "Violin 3": "Violin", "Recorder": "Clarinet", "Double Bass": "Cello", "Harpsichord": "Piano",
+        "Violin 4": "Violin", "Violin 5": "Violin", "Viola 2": "Viola", "Viola 3": "Viola", "Viola 4": "Viola"}
 NO_ALIAS = {"PLAYERS", "KIND", "HANDS", "LAYOUT", "PLAYER_CAMS", "SPECIAL_LIGHT", "STYLES", "SECTIONS"}
 
 
@@ -1122,7 +1131,7 @@ VIOLA_WRIST = (0.0, 0.060)          # the viola's wrist: toward the player along
 
 
 def _left_hand_args(key, scale):
-    if key != "Viola":
+    if kind(key) != "Viola":
         return LEFT_HAND["Violin"]
     a = {k: v if k == "curl" or v is None else (tuple(x / scale for x in v) if isinstance(v, tuple) else v / scale)
          for k, v in LEFT_HAND["Violin"].items()}             # lengths to the viola's own units; a direction stays
@@ -1159,8 +1168,8 @@ def hands_violin(state=None, key="Violin"):
     return {"L": lh, "R": rh}, {"L": -UP + right * 0.5 + f * 0.1, "R": -UP + right * 0.9}
 
 
-def hands_viola(state=None):
-    return hands_violin(state, key="Viola")
+def hands_viola(state=None, key="Viola"):
+    return hands_violin(state, key=key)
 
 
 def hands_cello(state=None, key="Cello"):

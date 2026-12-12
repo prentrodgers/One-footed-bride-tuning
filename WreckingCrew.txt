@@ -27252,8 +27252,41 @@ _____________________________
       My suggestions: This is excellent. The articulation needs some work. This is being played legato, with each note held just a bit longer than it's duration. This is on purpose for performing the chorales, but the Brandenbergs must be crisp, almost stacatto. The hold must be shorter. I don't know by how much, but I'd estimate about 10% of the duration of the notes should be reduced from the hold value. Instead of a cello playing continuo, have it played by a bowed double bass. I'd love to determine how we can use the figured bass for the harpsichord, but that's a field I know nothing about. Next we need to work on recorder and harpsichord samples. The list of the harpsichord samples are are in ~/Dropbox/csound/McGill.dat for ./McGill/Partition C/HARPSI-4+8FT/F1 through C6. The recorder list is in the McGill.dat for ./McGill/Partition E/RECRDER-BARQ/RCRD-BA/f4 through B6. They will both need to be tuned to 12-tone-equal to the nearest cent with offsets, then notated in the instrument dictionary in adaptive_tuning_util.py. In the past I've run a hand tuning using the samples.pas program in Dropbox/csound/MUSIC/samples.pas to build the sample section of ball9.csd, but if you could assist with automating that process, that would be greatly appreciated.
 
       ensembles/bwv1047.yaml has the volume levels for the instruments. 
-            python WreckingCrew_v2.py --chorale bwv1047-1 --numpy_dir Archive/spring/d19h256m256 --velocity_random 5 --accent 1.1 --articulate_accent 8@0.8 --letter d
-            python WreckingCrew_v2.py --chorale bwv1047-2 --numpy_dir Archive/spring/d19h256m256 --velocity_random 5 --accent 1.1 --articulate_accent 8@0.8 --letter d
-            python WreckingCrew_v2.py --chorale bwv1047-3 --numpy_dir Archive/spring/d19h256m256 --velocity_random 5 --accent 1.1 --articulate_accent 8@0.8 --letter d
+            python WreckingCrew_v2.py --chorale bwv1047-1 --numpy_dir Archive/spring/d19h256m256 --velocity_random 5 --accent 1.1 --articulate_accent 8@0.8 --letter f
+            python WreckingCrew_v2.py --chorale bwv1047-2 --numpy_dir Archive/spring/d19h256m256 --velocity_random 5 --accent 1.1 --articulate_accent 8@0.8 --letter f
+            python WreckingCrew_v2.py --chorale bwv1047-3 --numpy_dir Archive/spring/d19h256m256 --velocity_random 5 --accent 1.1 --articulate_accent 8@0.8 --letter f
       TO change the spring settings:
             python spring_tuning.py --chorale bwv1047 --diamond 19 --harmony 64 --memory 256 --out_dir Archive/spring/d19h64m256
+      
+_______________________
+12/12/26 There is something wrong with the balance in audio volume. The solo near the start is too soft.
+      Take a look at the pdf file downloaded to the repo directory on fs12: ~/Repos/One-footed-bride-tuning/
+            ls -1 bach-brandenburg-concerto-no-2-in-f-major-bwv-1047-i*.pdf
+                  bach-brandenburg-concerto-no-2-in-f-major-bwv-1047-i-allegro.pdf
+                  bach-brandenburg-concerto-no-2-in-f-major-bwv-1047-ii-andante.pdf
+                  bach-brandenburg-concerto-no-2-in-f-major-bwv-1047-iii-allegro-assai.pdf
+      Watch as the opening of the 1st movement allegro plays. Measure 9 in the solo violin is too weak. It's followed by the oboe at measure 13. I finished all the audio renders. Now on to the video with Blender.
+            ls -1h Uploads/b1047*.*
+                  Uploads/b1047-1f_d04_59_t096.mp3
+                  Uploads/b1047-1f_d04_59_t096.npy
+                  Uploads/b1047-2f_d03_19_t060.mp3
+                  Uploads/b1047-2f_d03_19_t060.npy
+                  Uploads/b1047-3f_d02_49_t104.mp3
+                  Uploads/b1047-3f_d02_49_t104.npy
+      Camera angles:
+      Soloists
+
+cam 40      Cam 40 Soloists (recorder, trumpet, oboe, violin) — all four, straight on.
+      Cam 48 Recorder and Trumpet and Cam 47 Violin and Oboe — the two pairs.
+      Cam 41 Winds (recorder, trumpet, oboe) — the three winds from the left.
+      Cam 87 Recorder, Cam 12 Violin Close, Cam 22 Trumpet Hands — individual close-ups.
+      
+      Continuo
+
+      Cam 43 Continuo (harpsichord, cellos, double bass) — the whole group from the right.
+      Cam 90 Harpsichord Player, Cam 89 Harpsichord Keys, Cam 91 Harpsichord (lid side) — the harpsichord.
+      Cam 13 Cello Close, Cam 76 Cello 2 Close, Cam 88 Double Bass — the low strings.
+      Everything together
+
+      Cam 49 Whole Band — best for judging how far the soloists stand apart from the ripieno.
+      Cam 1 Audience Wide — the same from the house.

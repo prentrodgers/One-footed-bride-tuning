@@ -88,6 +88,7 @@ import argparse
 import collections
 import copy
 import glob
+import json
 import logging
 import math
 import os
@@ -588,6 +589,16 @@ def load_ensemble(version, path=None):
           beats: 2                     # quarter notes
           envelope: 10                 # ball9.csd e10, one long hump (the default)
           volume: 1.2                  # and are this much louder (default 1.2)
+        ritardando:                    # slow down into the final chord (not louder, just longer)
+          bars: 2                      # over this many bars before the end (default 2)
+          to: 0.6                      # reaching this much of the tempo at the final chord, which is held at it
+        fermata: 3                     # a final chord under a fermata is held this many times its length (--fermata)
+        slur_glide:                    # slurred steps are played as one note that slides to the next pitch
+          slide: 0.1                   # the part of the first note spent sliding (0.1: 90% held, 10% slide)
+          max_semitones: 2             # only steps this small or smaller (default 2: minor and major seconds)
+          equal_lengths: true          # only between two notes of the same written length (default true)
+          beats: 0.5                   # and only notes of this length (0.5: eighths); leave out for any length
+          overlap_ms: 30               # every other slurred note is held this far into the next one, unaccented
         solos:                         # while one part has the tune the others play softer
           - part: Flauto               # part name as the score gives it
             bars: [17-18:4.5, 60-61]   # whole bars, or bar:beat (quarter notes from 1); an end with a beat stops before it
@@ -665,6 +676,84 @@ def plan_parts(stream, ensemble, overrides, pedal=None):
                           **{k: float(c[k]) for k in ('legato', 'overlap_ms') if k in c},
                           **({'accent': parse_accent(c['articulate_accent'])} if 'articulate_accent' in c else {})))
     return parts
+
+
+def slur_plan(ensemble):
+    """The ensemble file's `slur_glide:` as a dict (slide, widest, equal, beats, overlap_ms), or None."""
+    c = ensemble.get('slur_glide')
+    if c is None or c is False:
+        return None
+    if not isinstance(c, dict):
+        c = {'slide': c}
+    return dict(slide=min(max(float(c.get('slide', 0.1)), 0.0), 1.0), widest=int(c.get('max_semitones', 2)),
+                equal=bool(c.get('equal_lengths', True)), beats=float(c['beats']) if c.get('beats') else None,
+                overlap_ms=float(c.get('overlap_ms', OVERLAP_MS)))
+
+
+def slurred_into(stream, spq=4):
+    """{(part index, slot, midi)} of the single notes a slur arrives at: every note under a slur
+    but its first.  Chords and grace notes are left out."""
+    out = set()
+    for i, part in enumerate(stream.parts):
+        notes = [(float(n.getOffsetInHierarchy(part)), n) for n in part.recurse().notes
+                 if not n.duration.isGrace and not n.isChord]
+        for slur in part.recurse().getElementsByClass(m21.spanner.Slur):
+            try:
+                a = float(slur.getFirst().getOffsetInHierarchy(part))
+                b = float(slur.getLast().getOffsetInHierarchy(part))
+            except Exception:
+                continue
+            for at, n in notes:
+                if a + 1e-6 < at <= b + 1e-6 and (n.tie is None or n.tie.type == 'start'):
+                    out.add((i, _slot(at, spq), n.pitch.midi))
+    return out
+
+
+def slur_chains(spans, p, slurs, spq=4, skip=()):
+    """A row's notes grouped for playing: [[(a, b, midi), ...], ...], a group of more than one being
+    notes joined by a slur that slide into each other: each starts where the last ends, within
+    slurs['widest'] semitones of it, and (slurs['equal'], slurs['beats']) of the same written length.
+    skip: (part, slot, midi) keys that stay on their own (ornamented notes)."""
+    chains = []
+    for a, b, midi in spans:
+        last = chains[-1][-1] if chains else None
+        if last and last[1] == a and 0 < abs(midi - last[2]) <= slurs['widest'] and (p, a, midi) in slurs['into'] \
+                and (p, a, midi) not in skip and (p, last[0], last[2]) not in skip \
+                and (not slurs['equal'] or b - a == last[1] - last[0]) \
+                and (slurs['beats'] is None or all(abs(n / spq - slurs['beats']) < 1e-6 for n in (b - a, last[1] - last[0]))):
+            chains[-1].append((a, b, midi))
+        else:
+            chains.append([(a, b, midi)])
+    return chains
+
+
+def ritardando_plan(ensemble, downbeats, ending, tempo, spq=4):
+    """The ensemble file's `ritardando:` as (first beat, last beat, final tempo): the tempo falls in a
+    straight line from the barline `bars` bars before the end to the start of the final chord, and
+    stays there.  None without one."""
+    c = ensemble.get('ritardando')
+    if not c:
+        return None
+    if not isinstance(c, dict):
+        c = {'to': c}
+    bars = max(1, int(c.get('bars', 2)))
+    to = min(max(float(c.get('to', 0.6)), 0.05), 1.0)
+    before = [d / spq for d in downbeats if d / spq < ending['start'] - 1e-9]
+    if not before or to >= 1.0:
+        return None
+    b0 = before[-bars] if len(before) >= bars else before[0]
+    return b0, ending['start'], tempo * to
+
+
+def seconds_at(beats, tempo, rit=None):
+    """Clock time of a beat: beats * 60 / tempo, or through the ritardando's falling tempo."""
+    if not rit or beats <= rit[0]:
+        return beats * 60.0 / tempo
+    b0, b1, t1 = rit
+    slope = (t1 - tempo) / (b1 - b0)                    # tempo is a straight line in beats, as Csound's t statement
+    upto = min(beats, b1)
+    ramp = 60.0 / slope * math.log((tempo + slope * (upto - b0)) / tempo)
+    return b0 * 60.0 / tempo + ramp + max(beats - b1, 0.0) * 60.0 / t1
 
 
 def long_note_plan(ensemble):
@@ -752,8 +841,8 @@ def ending_for(stream, rows, first, args, spq=4):
     final chord, lengthened by --fermata when the score marks one, then die away over
     --final_release_ms instead of the damper."""
     start, end, fermata = final_chord(stream, rows, first, spq)
-    factor = getattr(args, 'fermata', FERMATA) if fermata else 1.0
-    return dict(end=end, extra=(factor - 1.0) * (end - start), fermata=fermata,
+    factor = (getattr(args, 'fermata', None) or FERMATA) if fermata else 1.0
+    return dict(start=start, end=end, extra=(factor - 1.0) * (end - start), fermata=fermata,
                 release_ms=getattr(args, 'final_release_ms', FINAL_RELEASE_MS))
 
 
@@ -970,7 +1059,7 @@ def note_velocity(base, slot, downbeats, spread, rng, accent=None):
 
 def build_notes(rows, tuning, first, parts, args, glides, report, tempo=DEFAULT_TEMPO, bars=None,
                 downbeats=None, ending=None, spq=4, ornaments=None, arpeggios=None, long_notes=None,
-                solos=None):
+                solos=None, slurs=None):
     """The (n, 15) p-field array, one row per note per player, sorted by start time.
 
     Columns as in WreckingCrew.py's features array (ball9.csd p1..p15):
@@ -984,6 +1073,9 @@ def build_notes(rows, tuning, first, parts, args, glides, report, tempo=DEFAULT_
     beat of the rows and the tuning (atu.slots_per_quarter).  ornaments: the map
     from ornaments(), played as pitch steps in the note's glide table.  long_notes:
     (beats, envelope, volume) from long_note_plan(); solos: the list from solo_plan().
+    slurs: slur_plan() with 'into', the slurred_into() set; on a sustained instrument a slurred
+    step that qualifies is one Csound note whose glide table slides to the next pitch, and any
+    other slurred note is held a little into the next, neither of them accented.
     """
     ms = tempo / 60000.0                                  # beats per millisecond
     glide_len = max(1, round(args.glide_slots * spq / 4))  # --glide_slots counts sixteenths
@@ -1032,21 +1124,41 @@ def build_notes(rows, tuning, first, parts, args, glides, report, tempo=DEFAULT_
             lo, hi = VOICES[voice][1:]
             pan = part['pans'][k]
             shift = 1200 * (part['octave'] + inst_oct)
-            for a, b, midi in spans:
+            chains = [[x] for x in spans]
+            slurring = bool(slurs) and env != 0 and not part['pedal']
+            if slurring:
+                chains = slur_chains(spans, p, slurs, spq, ornaments)
+            for ci, chain in enumerate(chains):
+                (a, _b, midi), b = chain[0], chain[-1][1]
                 c0, c1 = a - first, b - first
-                pitch = absolute_cents(tuning[v, c0:c1], midi) + shift
+                pitch = np.concatenate([absolute_cents(tuning[v, x - first:y - first], m) for x, y, m in chain]) + shift
+                # Where each slurred note starts, in slots from the chain's start, and the length of the note before it.
+                joins = {x - a: x - w for (w, _y, _m), (x, _z, _n) in zip(chain, chain[1:])}
+                report['slurred'] = report.get('slurred', 0) + len(joins)
+                # Slurred to its neighbours without a slide: legato, held a little into the next note.
+                after = chains[ci + 1][0] if ci + 1 < len(chains) else None
+                slur_out = slurring and after is not None and after[0] == b and (p, after[0], after[2]) in slurs['into']
+                slur_in = slurring and (p, a, midi) in slurs['into']
                 start = c0 / spq
-                end = sounding_end(start, c1 / spq, part, midi, args, ms, bars, strikes, spq)
+                # A slurred chain ends as its last note would (its own legato, its own key struck again).
+                end = sounding_end((chain[-1][0] - first) / spq, c1 / spq, part, chain[-1][2], args, ms, bars, strikes, spq)
                 p9 = env
                 release_ms = getattr(args, 'release_ms', RELEASE_MS)
-                if ending and end >= ending['end'] - 2 * PEDAL_LIFT_MS * ms:
+                # The written end too: --legato under 1 ends a final note early, and it missed its fermata.
+                if ending and max(end, c1 / spq) >= ending['end'] - 2 * PEDAL_LIFT_MS * ms:
                     # Still sounding at the end of the piece: hold through the fermata, then die away.
                     end = max(end, ending['end']) + ending['extra']
                     release_ms = ending['release_ms']
+                elif slur_out:
+                    end = c1 / spq + slurs['overlap_ms'] * ms
+                    report['legato_slurs'] = report.get('legato_slurs', 0) + 1
                 acc_envs, acc_prob = part.get('accent', accent_all)
                 accented = bool(acc_envs) and not part['pedal'] and accent_rng.random() < acc_prob \
                     and release_ms == getattr(args, 'release_ms', RELEASE_MS)
-                pick = int(acc_envs[accent_rng.integers(len(acc_envs))]) if accented else None
+                pick_env = int(acc_envs[accent_rng.integers(len(acc_envs))]) if accented else None
+                # An accent shape dies away before a slurred note arrives, and would strike the one it arrives at.
+                accented = accented and not joins and not slur_out and not slur_in
+                pick = pick_env
                 gain = 1.0
                 for s0, s1, solo_name, others in solos or ():
                     if s0 <= c0 < s1 and part['name'] != solo_name:
@@ -1081,15 +1193,26 @@ def build_notes(rows, tuning, first, parts, args, glides, report, tempo=DEFAULT_
                 octave, cents = divmod(p0, 1200.0)
                 octave, cents = int(octave) - CSD_OCTAVE_OFFSET, round(cents, CENT_PLACES)
                 table = 0
-                moves = np.flatnonzero(np.abs(np.diff(pitch)) > 0.5) + 1 if args.glides else []
+                moves = np.flatnonzero(np.abs(np.diff(pitch)) > 0.5) + 1
+                if not args.glides:
+                    moves = [m for m in moves if m in joins]
                 ornament = ornaments.get((p, a, midi))
                 if len(moves) or ornament:
                     # Hold, glide over --glide_slots at each chord change, hold: as multipliers of the
                     # written start pitch, so the table also carries the start's sub-cent remainder.
                     pts = [(0.0, 2 ** ((pitch[0] - p0) / 1200))]
+                    done = 0.0                            # slot where the last glide ended
                     for j, m in enumerate(moves):
                         nxt = moves[j + 1] if j + 1 < len(moves) else len(pitch)
+                        if m in joins:
+                            # A slurred step: slide over the end of the note before, arriving on the beat.
+                            begin = max(m - slurs['slide'] * joins[m], done)
+                            pts.append((begin / spq / dur, pts[-1][1]))
+                            pts.append((m / spq / dur, 2 ** ((pitch[m] - p0) / 1200)))
+                            done = float(m)
+                            continue
                         end = min(m + glide_len, nxt)
+                        done = float(end)
                         pts.append((m / spq / dur, pts[-1][1]))
                         pts.append((end / spq / dur, 2 ** ((pitch[m] - p0) / 1200)))
                         step = abs(pitch[m] - pitch[m - 1])
@@ -1140,7 +1263,7 @@ def load_orchestra():
     return ''.join(keep)
 
 
-def write_csd(notes, glides, tempo, path):
+def write_csd(notes, glides, tempo, path, rit=None):
     with open(path, 'w') as f:
         f.write(load_orchestra())
         f.write('\n; WreckingCrew_v2: glide tables\n')
@@ -1151,11 +1274,17 @@ def write_csd(notes, glides, tempo, path):
             f.write('; WreckingCrew_v2: damper envelopes (p9 = 298 - table)\n')
             for line in damper_tables(dampers):
                 f.write(line + '\n')
-        f.write(f't0 {tempo}\n')
+        if rit:
+            f.write(f't 0 {tempo} {rit[0]:.5f} {tempo} {rit[1]:.5f} {rit[2]:.3f}\n')
+        else:
+            f.write(f't0 {tempo}\n')
         f.write(';Inst\tSta\tHold\tVel\tTon\tOct\tVoi\tSte\tEn1\tGls\tUps\tRen\t2gl\t3gl\tVol\n')
         for r in notes:
+            # Never at exactly beat 0: Csound's score sort does not always put the f statements of
+            # beat 0 (the glide and damper tables above) before a note of beat 0, and that note then
+            # finds no table (bwv1047-2: "Invalid ftable no. 9970", the first chord lost a note).
             f.write('i ' + '\t'.join(
-                f'{r[i]:.5f}' if i in (1, 2, 7, 14) else f'{r[i]:.{CENT_PLACES}f}' if i == 4
+                f'{max(r[i], 1e-4):.5f}' if i == 1 else f'{r[i]:.5f}' if i in (2, 7, 14) else f'{r[i]:.{CENT_PLACES}f}' if i == 4
                 else str(int(round(r[i]))) for i in range(15)) + '\n')
         f.write('</CsScore>\n</CsoundSynthesizer>\n')
 
@@ -1245,6 +1374,8 @@ def render(args):
         raise SystemExit(f'{version}: the score has no pitched notes')
     first = min(a for spans, _p, _i in rows for a, _b, _m in spans)
     ensemble = load_ensemble(version, args.ensemble)
+    if getattr(args, 'fermata', None) is None:
+        args.fermata = float(ensemble.get('fermata', FERMATA))
     overrides = dict(o.split('=', 1) for o in args.instrument)
     parts = plan_parts(stream, ensemble, overrides, pedal=args.pedal)
     # Articulation: the command line, else the ensemble file, else legato (1.0, 30 ms overlap).
@@ -1310,7 +1441,8 @@ def render(args):
                         downbeats=downbeats, ending=ending, spq=spq,
                         ornaments=written if args.ornaments else None,
                         arpeggios=arpeggios(stream, spq, args.arpeggio, args.seed) if args.arpeggio != 'off' else None,
-                        long_notes=long_note_plan(ensemble), solos=solo_plan(stream, ensemble, first, spq))
+                        long_notes=long_note_plan(ensemble), solos=solo_plan(stream, ensemble, first, spq),
+                        slurs=dict(slur_plan(ensemble), into=slurred_into(stream, spq)) if slur_plan(ensemble) else None)
     struck = any(INSTRUMENTS[i][1] == 0 for x in parts for i in x['instruments'])
     print(f'ending: the last chord {"has a fermata, held %gx, " % args.fermata if ending["fermata"] else ""}'
           f'sounds to beat {ending["end"] + ending["extra"]:g}'
@@ -1321,6 +1453,12 @@ def render(args):
     if report.get('long'):
         beats, env, vol = long_note_plan(ensemble)
         print(f'long notes: {report["long"]} notes of {beats:g} beats or more swell and fade (e{env}), volume x{vol:g}')
+    if report.get('slurred') or report.get('legato_slurs'):
+        sp = slur_plan(ensemble)
+        which = ('equal ' if sp['equal'] else '') + (f'{sp["beats"]:g}-beat ' if sp['beats'] else '')
+        print(f'slurs: {report.get("slurred", 0)} slurred steps between {which}notes, {sp["widest"]} semitones or less, slide '
+              f'({sp["slide"]:.0%} of the note before); {report.get("legato_slurs", 0)} other slurred notes held '
+              f'{sp["overlap_ms"]:g} ms into the next')
     if report.get('softened'):
         print(f'solos: {report["softened"]} notes of the other parts played softer ('
               + ', '.join(f'{name} beats {a / spq:g}-{b / spq:g} x{o:g}' for a, b, name, o in solo_plan(stream, ensemble, first, spq)) + ')')
@@ -1335,7 +1473,11 @@ def render(args):
         held = f'; the last {last_bars} measures under one pedal' if int(last_bars) > 1 else ''
         print(f'sustain pedal: {", ".join(dict.fromkeys(pedalled))}, changed at {len(bars) - 1} barlines{held}')
     beats = float((notes[:, 1] + notes[:, 2]).max())
-    seconds = beats * 60.0 / tempo
+    rit = ritardando_plan(ensemble, downbeats, ending, tempo, spq)
+    seconds = seconds_at(beats, tempo, rit)
+    if rit:
+        print(f'ritardando: from beat {rit[0]:g} the tempo falls from {tempo} to {rit[2]:g} at the final chord '
+              f'(beat {rit[1]:g}), {seconds - beats * 60.0 / tempo:.1f} s longer')
     print(f'{score_notes} score notes -> {len(notes)} Csound notes ({len(notes) - score_notes} by continuo '
           f'and other parts with two players), {beats:g} beats at {tempo} BPM = {mm_ss(seconds).replace("_", ":")}')
     if report.get('rubato'):
@@ -1366,7 +1508,7 @@ def render(args):
     stem = render_name(version, args.letter, tuning_params(tuning_path), seconds + TAIL_SECONDS, tempo,
                        tag=TEMPERAMENT_TAGS.get(temperament))
     csd = os.path.join(REPO, OUTPUT_CSD)
-    write_csd(notes, glides, tempo, csd)
+    write_csd(notes, glides, tempo, csd, rit)
     print(f'wrote {csd}: b{stem}')
     if args.notes_out:
         np.save(args.notes_out, notes)
@@ -1388,6 +1530,9 @@ def render(args):
     if not args.no_mp3:
         os.makedirs(UPLOADS_DIR, exist_ok=True)
         np.save(os.path.join(UPLOADS_DIR, f'b{stem}.npy'), notes)
+        if rit:      # the note array is in beats: whoever turns it into seconds (make_recital.py) needs the tempo's fall
+            with open(os.path.join(UPLOADS_DIR, f'b{stem}.tempo.json'), 'w') as f:
+                json.dump({'tempo': tempo, 'ritardando': [rit[0], rit[1], rit[2]]}, f)
         print(f'Uploads/b{stem}.mp3 and .npy')
     return notes
 
@@ -1431,9 +1576,9 @@ def main(argv=None):
     ap.add_argument('--release_ms', type=float, default=RELEASE_MS,
                     help='piano, harpsichord, harp: the damper falls over this long after the overlap '
                          '(default %(default)g; 0 = ball9.csd\'s f298, which fades over the last 3%% of the note)')
-    ap.add_argument('--fermata', type=float, default=FERMATA,
+    ap.add_argument('--fermata', type=float, default=None,
                     help='hold a final chord marked with a fermata this many times its written length; the '
-                         'pedal stays down through it (default %(default)g; 1 = as written)')
+                         'pedal stays down through it (default: the ensemble file\'s fermata:, else %g; 1 = as written)' % FERMATA)
     ap.add_argument('--final_release_ms', type=float, default=FINAL_RELEASE_MS,
                     help='the notes sounding at the end die away over this long (default %(default)g)')
     ap.add_argument('--velocity', type=int, default=None,

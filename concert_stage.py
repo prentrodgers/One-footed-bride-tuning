@@ -67,7 +67,21 @@ SECTIONS = {"Violin": ["Violin", "Violin 2"], "Cello": ["Cello", "Cello 2"], "Fl
             "Trumpet": ["Trumpet", "Trumpet 2"], "Oboe": ["Oboe", "Oboe 2"], "Clarinet": ["Clarinet", "Clarinet 2"],
             "Bassoon": ["Bassoon", "Bassoon 2"]}
 VOICE_NAMES = {6: "xylophone", 8: "harp", 21: "Super Slinky", 22: "long string", 23: "original string",
-               28: "triangle wave"}
+               28: "triangle wave", 40: "double bass", 41: "soprano recorder", 42: "alto recorder"}
+# A stage that seats the parts of a score one to a player (concert_brandenburg.py) says which notes are
+# whose in its ensemble_json "voice_map": [[voice, pan or None, player, articulation], ...]. Several parts
+# played on one csound voice (three violin parts, two bass parts) are told apart by their place in the
+# stereo picture, col 7, which WreckingCrew_v2.py sets from each part's seat. apply_ensemble fills this;
+# with a voice_map the desks do not share parts (SECTIONS is not used).
+VOICE_MAP = []
+
+
+def mapped_player(voice, pan):
+    """[(player, articulation), ...] from VOICE_MAP for a note: the part seated nearest (a seat moved a little
+    still finds its players), every desk of it; [] if the voice is not on this stage."""
+    mine = [(abs((p if p is not None else pan) - pan), player, art) for v, p, player, art in VOICE_MAP if v == voice]
+    near = min(m[0] for m in mine) if mine else 0.0
+    return [m[1:] for m in mine if m[0] <= near + 1e-6]
 
 # camera shots that feature each player (the first is preferred), and the wide shots
 PLAYER_CAMS = {
@@ -88,6 +102,8 @@ PLAYER_CAMS = {
     "Flute 2": ["Cam 77 Flute 2 (second row)"], "Trumpet 2": ["Cam 78 Trumpet 2 Hands"],
     "Oboe 2": ["Cam 81 Oboe 2 Player", "Cam 82 Oboe 2 Keys"], "Clarinet 2": ["Cam 85 Clarinet 2"],
     "Bassoon 2": ["Cam 83 Bassoon 2 Close"],
+    "Violin 3": ["Cam 86 Violin 3 Close"], "Recorder": ["Cam 87 Recorder"], "Double Bass": ["Cam 88 Double Bass"],
+    "Harpsichord": ["Cam 89 Harpsichord Keys", "Cam 90 Harpsichord Player", "Cam 91 Harpsichord (lid side)"],
     "Piano": ["Cam 66 Piano Keys (along the keyboard)", "Cam 62 Piano Over the Shoulder", "Cam 60 Piano Full (lid side)",
               "Cam 63 Piano Face", "Cam 61 Piano Hands (treble end)", "Cam 67 Piano Keys from the Left",
               "Cam 68 Piano Hands from Above"],      # as concert_piano.PLAYER_CAMS (the .blend's ensemble_json wins)
@@ -104,6 +120,10 @@ SPECIAL_LIGHT = {  # player -> spotlight object
     "Violin 2": "Special 20 Violin 2", "Cello 2": "Special 21 Cello 2", "Flute 2": "Special 22 Flute 2",
     "Trumpet 2": "Special 23 Trumpet 2", "Oboe 2": "Special 24 Oboe 2", "Clarinet 2": "Special 25 Clarinet 2",
     "Bassoon 2": "Special 26 Bassoon 2",
+    "Violin 3": "Special 27 Violin 3", "Recorder": "Special 28 Recorder", "Double Bass": "Special 29 Double Bass",
+    "Harpsichord": "Special 30 Harpsichord",
+    "Violin 4": "Special 31 Violin 4", "Violin 5": "Special 32 Violin 5", "Viola 2": "Special 33 Viola 2",
+    "Viola 3": "Special 34 Viola 3", "Viola 4": "Special 35 Viola 4",
 }
 
 
@@ -120,23 +140,25 @@ def load_notes(npy, tempo):
     vmax = {}
     for row in arr:
         v = int(row[6])
-        if v not in VOICES:
+        hit = mapped_player(v, float(row[PAN_COL])) if VOICE_MAP else None
+        if not hit and (v not in VOICES or VOICE_MAP):
             unmapped[v] = unmapped.get(v, 0) + 1
             continue
-        player, art = VOICES[v]
-        if v in SPLIT:
+        player, art = hit[0] if hit else VOICES[v]
+        if v in SPLIT and not hit:
             player = SPLIT[v][0] if row[PAN_COL] < PAN_SPLIT else SPLIT[v][1]
         cents = row[5] * 1200 + row[4]
         n = dict(t0=row[1] / bps, dur=row[2] / bps, midi=int(round(cents / 100.0)) + 12, cents=float(cents),
                  vol=float(row[14]), vel=float(row[3]), art=art, voice=v)
         n["t1"] = n["t0"] + n["dur"]
-        per.setdefault(player, []).append(n)
-        vmax[player] = max(vmax.get(player, 0.0), n["vol"])
+        for player, art in (hit or [(player, art)]):          # every desk of a section plays the part
+            per.setdefault(player, []).append(dict(n, art=art))
+            vmax[player] = max(vmax.get(player, 0.0), n["vol"])
     for player, ns in per.items():
         ns.sort(key=lambda n: (n["t0"], n["midi"]))
         for n in ns:
             n["lvl"] = n["vol"] / vmax[player] if vmax[player] > 0 else 1.0
-    for first, desks in SECTIONS.items():
+    for first, desks in ({} if VOICE_MAP else SECTIONS).items():
         desks = [d for d in desks if d in cp.PLAYERS]
         if first in per and len(desks) > 1:
             for d, ns in zip(desks, share_part(per[first], len(desks))):
@@ -927,6 +949,7 @@ class PianoPlayer:
 
 # ─────────────────────────────── strings ───────────────────────────────
 OPEN = {"Violin": [55, 62, 69, 76], "Viola": [48, 55, 62, 69], "Cello": [36, 43, 50, 57],
+        "Double Bass": [24, 31, 38, 45],      # a violone in fifths, an octave under the cello: the part goes to C1
         "Baritone Flying V": [35, 40, 45, 50, 54, 59]}
 SCALE_LEN = {"Violin": 0.328, "Viola": 0.328, "Cello": 0.690}        # in each rig's own units (viola rig is scaled 1.15)
 
@@ -1970,11 +1993,12 @@ def apply_ensemble():
     """A small-ensemble stage (concert_duo.py) names its cast and cameras in "Stage Controls" ensemble_json:
     only those players are posed, looked at and filmed (the rest are hidden in that .blend). The full
     stage has no ensemble_json and is left as it is."""
-    global PLAYER_CAMS, WIDE_CAMS
+    global PLAYER_CAMS, WIDE_CAMS, VOICE_MAP
     raw = bpy.data.objects["Stage Controls"].get("ensemble_json")
     if not raw:
         return
     ens = json.loads(raw)
+    VOICE_MAP = [tuple(x) for x in ens.get("voice_map", [])]
     cast = ens["players"]
     for k in [k for k in cp.PLAYERS if k not in cast]:
         del cp.PLAYERS[k]

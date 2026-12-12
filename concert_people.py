@@ -117,6 +117,23 @@ LOOKS = {
     "Baritone Flying V": dict(_F, age=0.54, race="caucasian", skin="young_caucasian_female", hair="long01",
                               hair_colour="blond", clothes="toigo_female_suit_2", brown_eyes=False,
                               glasses=dict(frame=(0.62, 0.012, 0.012), lens=(0.006, 0.006, 0.008))),   # dark glasses, red frames
+    # the Brandenburg stage's own players (concert_brandenburg.py; built into Brandenburg_People.blend)
+    "Violin 3": dict(_F, age=0.60, race="african", skin="young_african_female", hair="ponytail01", hair_colour=None,
+                     clothes="toigo_female_suit"),
+    "Recorder": dict(_F, age=0.56, race="caucasian", skin="young_caucasian_female2", hair="long01",
+                     hair_colour="blond", clothes="toigo_female_suit_2", brown_eyes=False),
+    "Double Bass": dict(_M, age=0.72, race="caucasian", skin="middleage_caucasian_male", hair="short02",
+                        hair_colour="grey", clothes="toigo_male_double-breasted_suit", weight=0.6),
+    "Violin 4": dict(_M, age=0.58, race="asian", skin="young_asian_male", hair="short04", hair_colour="black",
+                     clothes="toigo_male_suit_3"),
+    "Violin 5": dict(_F, age=0.68, race="caucasian", skin="middleage_caucasian_female", hair="bob02",
+                     hair_colour="brown", clothes="toigo_female_double-breasted_suit", brown_eyes=False),
+    "Viola 2": dict(_M, age=0.64, race="caucasian", skin="young_caucasian_male", hair="short03", hair_colour="auburn",
+                    clothes="toigo_male_suit_tie_and_jacket", brown_eyes=False),
+    "Viola 3": dict(_F, age=0.57, race="asian", skin="young_asian_female", hair="ponytail01", hair_colour="black",
+                    clothes="toigo_female_suit_2"),
+    "Viola 4": dict(_M, age=0.76, race="african", skin="middleage_african_male", hair="short01", hair_colour="grey",
+                    clothes="toigo_suit_with_jacket_and_bowtie"),
 }
 # MakeHuman's arm-length measure, 0..1, for everyone ("arms" in a look overrides it). The default person's
 # arm, shoulder to wrist, is 0.49 m and at 1.0 it is 0.63 m; the puppets whose hands these people's hands are laid on have 0.58 m
@@ -609,26 +626,30 @@ def place(key, rig):
     return s
 
 
-def seat(people_blend=PEOPLE, keys=None):
-    """Append the people to the open stage, each over their puppet; the puppets stay, unseen."""
+def seat(people_blend=PEOPLE, keys=None, keep=False):
+    """Append the people to the open stage, each over their puppet; the puppets stay, unseen.
+    keep: add to the people already seated (a second file of people) instead of replacing them."""
     import concert_poses as cp
     cp.load_layout()
     scene = bpy.context.scene
     old = bpy.data.collections.get(COLLECTION)
-    if old:
+    if old and not keep:
         for o in list(old.objects):
             bpy.data.objects.remove(o, do_unlink=True)
         bpy.data.collections.remove(old)
-    col = bpy.data.collections.new(COLLECTION)
-    (bpy.data.collections.get("Concert Stage Set") or scene.collection).children.link(col)
+        old = None
+    col = old or bpy.data.collections.new(COLLECTION)
+    if old is None:
+        (bpy.data.collections.get("Concert Stage Set") or scene.collection).children.link(col)
     with bpy.data.libraries.load(str(people_blend), link=False) as (src, dst):
         want = [n for n in src.objects if n.startswith("Human - ")]
         dst.objects = want
     objs = [o for o in dst.objects if o is not None]
     rigs = {o["ofb_human"]: o for o in objs if o.type == "ARMATURE" and "ofb_human" in o}
     seated = []
+    own = {key: [rig] + [o for o in objs if o.parent == rig] for key, rig in rigs.items()}   # before any is removed
     for key, rig in rigs.items():
-        mine = [rig] + [o for o in objs if o.parent == rig]
+        mine = own[key]
         if (keys and key not in keys) or key not in sk_layout() or bpy.data.objects.get(cp.body_name(key)) is None:
             for o in mine:
                 bpy.data.objects.remove(o, do_unlink=True)

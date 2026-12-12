@@ -31,6 +31,12 @@ long_notes:                  # notes of 2 beats or more swell and fade (e10), a 
   beats: 2
   envelope: 10
   volume: 1.2
+slur_glide:                  # slurred notes
+  slide: 0.1                 # two slurred eighths a second apart: one note that slides, 90% held, 10% slide
+  max_semitones: 2           # minor and major seconds only
+  equal_lengths: true        # only between notes of the same length
+  beats: 0.5                 # and only eighth notes (leave out for any equal pair)
+  overlap_ms: 30             # every other slurred note: legato, held this far into the next, no accent
 parts:
   Tromba:
     instrument: bach trumpet
@@ -39,11 +45,11 @@ parts:
   Flauto (Flûte à bec.):
     instrument: recorder
     seat: [-0.75, 0.0]
-    volume: 1.3
+    volume: 1.0
   Oboe:
     instrument: oboe
     seat: [0.25, 0.0]
-    volume: 1.3
+    volume: 1.2
   Violino:
     instrument: violin
     seat: [0.75, 0.0]
@@ -51,19 +57,19 @@ parts:
   Violino I di ripieno:
     instrument: violin
     seat: [-0.6, 0.6]
-    volume: 0.8
+    volume: 0.7
   Violino II di ripieno:
     instrument: violin
     seat: [-0.3, 0.6]
-    volume: 0.8
+    volume: 0.7
   Viola:
     instrument: viola
     seat: [0.3, 0.6]
-    volume: 0.8
+    volume: 0.7
   Violoncello:
     instrument: double bass
     seat: [0.1, 0.4]
-    volume: 0.8
+    volume: 1.0
   Contrabasso:
     instrument: violone
     octave: -1
