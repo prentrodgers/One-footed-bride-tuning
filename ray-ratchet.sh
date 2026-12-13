@@ -18,6 +18,7 @@
 #     POWER=0        ./ray-ratchet.sh ...                    # don't touch the tuned profiles
 #     CAP_W=55       ./ray-ratchet.sh ...                    # Intel nodes capped at 55 W (default 50 since 8 Nov 2026, 40 before; 0 = turbo off, as before 22 Oct 2026)
 #     LLM_DEPLOY=none ./ray-ratchet.sh ...                   # don't scale the LLM servers off fs5, fs2 and fs3 for the run
+#     RAY_YAML=k8s-ray-cluster-norender.yaml POWER=0 LLM_DEPLOY=none ./ray-ratchet.sh ...   # beside a render: nothing on fs2, fs3, fs5, fs6, fs9
 #
 # Chorale names take the bwv prefix (bwv428, not 428), space-separated after
 # one --chorales.  Every cell x chorale becomes a task, so one run over many
@@ -54,6 +55,7 @@
 set -euo pipefail
 CLUSTER=tuning
 REPO=/home/prent/Repos/One-footed-bride-tuning
+RAY_YAML="${RAY_YAML:-k8s-ray-cluster.yaml}"   # another cluster shape, e.g. k8s-ray-cluster-norender.yaml beside a render
 SKIP_SYNC="${SKIP_SYNC:-0}"; KEEP_CLUSTER="${KEEP_CLUSTER:-0}"; POWER="${POWER:-1}"; CAP_W="${CAP_W:-50}"
 log(){ echo "$(date +%T) $*"; }
 
@@ -120,7 +122,7 @@ LLM_DEPLOY="${LLM_DEPLOY:-vllm/llama-qwen4 vllm/llama-qwen4-b580 vllm/strata-fla
 # Deleting the pods instead does nothing: KubeRay recreates them (9 Nov 2026).
 teardown(){
     log "deleting the RayCluster (and the dashboard NodePort)"
-    kubectl delete -f k8s-ray-cluster.yaml --ignore-not-found --wait=false >/dev/null
+    kubectl delete -f "$RAY_YAML" --ignore-not-found --wait=false >/dev/null
     [ "$LLM_DEPLOY" != none ] || return 0
     local d n
     for d in ${LLM_DEPLOY//,/ }; do
@@ -203,8 +205,8 @@ if [ "$LLM_DEPLOY" != none ]; then
 fi
 
 # 3. the cluster
-log "applying k8s-ray-cluster.yaml"
-kubectl apply -f k8s-ray-cluster.yaml >/dev/null
+log "applying $RAY_YAML"
+kubectl apply -f "$RAY_YAML" >/dev/null
 want=$(kubectl get raycluster "$CLUSTER" -o jsonpath='{range .spec.workerGroupSpecs[*]}{.replicas}{"\n"}{end}' | awk '{s+=$1} END {print s}')
 for i in $(seq 1 60); do
     ready=$(kubectl get pod -l "ray.io/cluster=$CLUSTER" -o jsonpath='{range .items[*]}{.status.containerStatuses[0].ready}{"\n"}{end}' 2>/dev/null | grep -c true || true)

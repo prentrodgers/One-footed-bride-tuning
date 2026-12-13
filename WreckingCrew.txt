@@ -27332,7 +27332,7 @@ __________________
                   tolerance: 6, limit_max: 17, tonal diamond: (66, 3), chords: 140
                   Average score: 51.6, max score: 80.0, max chord: 86
                   Out of tolerance: 29 chords bent, 88.5 cents past tolerance in total, worst 6.1
-            for n in bwv{330..341} ; do python chord_report.py --chorale $n --input_numpy_file Archive/spring/d19h256m256 --tolerance 6 --limit_max 17 | head -n 6 ; done
+            for n in bwv{330..341} ; do python chord_report.py --chorale $n --input_numpy_file Archive/spring/d19h256m256 --tolerance 1 --limit_max 17 | head -n 6 ; done
             All had this: tolerance: 6, limit_max: 17, tonal diamond: (66, 3), 
                   ________________________________________
                   bwv330  bwv330-opt.npy
@@ -27394,3 +27394,74 @@ __________________
                   chords: 144
                   Average score: 47.8, max score: 83.0, max chord: 21
                   Out of tolerance: 21 chords bent, 45.6 cents past tolerance in total, worst 6.0 
+
+      I asked Claude Fable 5.2 to see if some parameter changes could help here. He said maybe. 
+      His response: Recommendations
+      1. Quick listen, no new code. Try the best setting from the sweep and hear whether the looser pitch classes bother you. This tuning picks wide wells (15), which allows major seconds to choose either 9/8 (204 cents) or 10/9 (182 cents). This one uses narrow wells of 8 which can reduce the number of cent values being beyond 6 cents of a true ratio, but tritones can't reach 7/5.
+            for c in bwv{330..341}; do python spring_tuning.py --chorale $c --diamond 17 --harmony 1024 --memory 16 --width 8 --out_dir Archive/spring/d17h1024m16w8; done
+            for c in bwv{330..341}; do python WreckingCrew_v2.py --chorale $c --numpy_dir Archive/spring/d17h1024m16w8 --letter d --ensemble ensembles/bwv262-octet.yaml; done
+
+      It roughly halves the off chords but does not meet your 6-cent goal.
+      
+      2. Ratchet plus place for these twelve. 
+            ./ray-ratchet.sh --chorales bwv{330..341} --place 
+      This algorithm chooses each chord's ratios as a consistent set, which is exactly what the spring tuner lacks. On bwv261 the leading placed cell had 0.3 cents of bend in total. The cost is cluster time (about 35 minutes for the last batch of twelve) and the spicier chord choices you noted before.
+      
+      3. Teach the spring tuner to commit. I can add a tolerance step to spring_tuning.py: after the pairs settle, any chord with a pair past 6 cents re-chooses its ratios as a consistent set (10/9 instead of 9/8 in the example), and the pitch-class link to its neighbours is released only there. I think this is the best fit for what you want, but it is untested, so I can't promise it reaches zero.
+      Whichever route you take, an in-tolerance tuning has to put the comma somewhere. Where a note is held across two chords that want it 21.5 cents apart, either the note moves or one chord stays bent; a one-pitch-per-note tuner can't avoid that.
+
+      After the latest ratchet run:
+      The tuning run finished: job ratchet-20261213-142753 succeeded at 15:03, about 35 minutes on fs4, fs7, fs8, fs10 and fs11 only, and the Ray cluster is torn down. All nine render pods show Completed.
+
+      Every one of the 24 cells for every chorale is gap-free except a handful with 1–6 cents of gap, so the choice comes down to Bend. He limited the runs to only tolerance 2 & 3 and limit_max 17 & 19.
+      Here is the first limit-17 cell in each chorale's table, next to the table's overall top row:
+
+
+      Chorale	First limit-17 	ChordAvg    Bent	Bend	Top row overall
+                  cell                    hi %        total
+      bwv330	t3_r1.375_lm17	52.8	1.7	4	22.3	t3_r1.375_lm19 (Bend 0)
+      bwv331	t3_r1.375_lm17	51.1	0.9	0	0.0	t3_r1.625_lm19 (Bend 0)
+      bwv332	t1_r1.50_lm17	53.0	1.9	0	0.0	t2_r1.375_lm19 (Bend 0)
+      bwv333	t3_r1.50_lm17	55.3	2.3	1	0.0	t3_r1.50_lm19 (Bend 0)
+      bwv334	t2_r1.375_lm17	57.1	4.9	3	6.3	same
+      bwv335	t3_r1.375_lm17	54.5	7.0	3	6.1	t3_r1.25_lm19 (Bend 0)
+      bwv336	t3_r1.25_lm17	58.5	4.9	2	6.7	t3_r1.625_lm19 (Bend 9.0)
+      bwv337	t3_r1.375_lm17	61.1	5.6	2	12.5	t3_r1.375_lm19 (Bend 4.2)
+      bwv338	t1_r1.50_lm17	57.3	7.0	5	4.6	t3_r1.50_lm19 (Bend 0)
+      bwv339	t3_r1.625_lm17	49.8	4.1	4	19.0	t3_r1.625_lm19 (Bend 11.7)
+      bwv340	t1_r1.375_lm17	57.5	4.5	6	14.3	t2_r1.50_lm19 (Bend 0)
+      bwv341	t3_r1.375_lm17	48.1	1.2	4	7.6	same
+
+      Limit 17 is mostly enough: eight of the twelve have a limit-17 cell under the 10-cent threshold, with at most five bent intervals in the whole chorale. The spring tuning left 342 chords over 6 cents across the same twelve, though that is a different measure, so run chord_report.py --tolerance 6 --limit_max 17 on the placed cells for a like-for-like count.
+      Four do not get there at limit 17: bwv330, 337, 339 and 340 carry 12–22 cents of Bend in their first limit-17 cell. For those, the limit-19 cell is cleaner, but it brings the 19s you find too strange.
+      bwv341 has cleaner limit-17 cells than the one listed: t3_r1.625_lm17 has ChordAvg 48.1, High % 1.2 and Bend 0.0. The table's sort put the 7.6 one first.
+      The "Leading row per chorale" summary printed its heading and no rows. I have not looked into why; the table above is pulled from the per-chorale tables instead.
+
+
+
+
+
+
+
+      _______________ 
+      Back to the Brandenberg. First 20 seconds first. To judge the playing changes instead (chin, bows, oboe, trumpet), frames 2400 to 3299 give 30 seconds from the first movement, and 11700 to 12599 are in the second movement, where the ripieno strings stand with their bows down. For those, mux with -ss 80 or -ss 390 before the -i Uploads/... and add -start_number 2400 or -start_number 11700 before the first -i.
+
+      First 30 seconds. I didn't run this:
+            
+      Instead I did just some frames:
+            SHARE=1 PER_CARD="2 fs5=1 fs6=1" ARC_MAX="fs5=2000 fs6=2000" SCRIPT=concert_stage.py BLEND=Alcorcon_Brandenburg.blend ./render_farm.sh --npy Uploads/b1047r_recital.npy --tempo 60 --duration 688.79 --out frames_b1047r_test_mvt1 --engine cycles --cycles-hw-rt --samples 256 --title none --frame-start 2400 --frame-end 3299
+
+            ffmpeg -framerate 30 -start_number 2400 -i frames_b1047r_test_mvt1/frame_%06d.png -ss 80 -i Uploads/b1047r_recital.mp3 -t 30 -c:v libx264 -pix_fmt yuv420p -crf 18 -c:a aac -b:a 192k b1047r_test_mvt1.mp4
+
+            scp one-footed-bride-pod:Repos/One-footed-bride-tuning/b1047r_test_mvt1.mp4 .
+      Just some frames during the 2nd movement:
+            SHARE=1 PER_CARD="2 fs5=1 fs6=1" ARC_MAX="fs5=2000 fs6=2000" SCRIPT=concert_stage.py BLEND=Alcorcon_Brandenburg.blend ./render_farm.sh --npy Uploads/b1047r_recital.npy --tempo 60 --duration 688.79 --out frames_b1047r_test_mvt2 --engine cycles --cycles-hw-rt --samples 256 --title none --frame-start 11700 --frame-end 12599
+      
+            ffmpeg -framerate 30 -start_number 11700 -i frames_b1047r_test_mvt2/frame_%06d.png -ss 390 -i Uploads/b1047r_recital.mp3 -t 30 -c:v libx264 -pix_fmt yuv420p -crf 18 -c:a aac -b:a 192k b1047r_test_mvt2.mp4
+
+            scp one-footed-bride-pod:Repos/One-footed-bride-tuning/b1047r_test_mvt2.mp4 .
+
+      Now do the full piece:
+            BLEND=Alcorcon_Brandenburg.blend ./render_farm.sh --npy Uploads/b1047r_recital.npy --tempo 60 --duration 688.79 --out frames_b1047r_recital_v2 --engine cycles --cycles-hw-rt --samples 256 --title none
+
+            ./concert_mux.sh frames_b1047r_recital_v2 Uploads/b1047r_recital b1047r_recital_v2.mp4

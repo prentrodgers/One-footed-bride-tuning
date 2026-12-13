@@ -1,0 +1,415 @@
+# k8s-ray-cluster-norender.yaml: k8s-ray-cluster.yaml for a tuning run beside a render (13 Dec 2026).
+# Nothing on fs2, fs3, fs5, fs6 or fs9: head on fs4, w16 on fs7, w12 on fs8, w8 on fs4, fs10, fs11
+# (13 task slots, not 28).  Made from k8s-ray-cluster.yaml by changing only node lists and replica
+# counts; its comments are that file's.   RAY_YAML=k8s-ray-cluster-norender.yaml ./ray-ratchet.sh ...
+# k8s-ray-cluster.yaml — the Ray cluster the tuning grid runs on.
+#
+# One (cell x chorale) tuning is one Ray task (ray_ratchet.py); this is the
+# pool of worker processes those tasks run in.  It replaces the one-Job-per-
+# cell scheme (k8s-grid-search-job-template.yaml, still there for a single
+# cell by hand): a Job paid pod start-up — image check, SELinux relabel of the
+# 25k-file repo mount, container create — for every tuning (~5.5 minutes for
+# bwv415 on 4 CPUs), which is why deploy-grid-search-jobs.sh had to trickle
+# them out one every 15-30s and 288 of them took over an hour to submit.
+# Here the pods start once (about 100s for all nine) and a task is scheduled
+# in milliseconds.
+#
+# Applied by ray-ratchet.sh at the start of a run and deleted at the end.  It
+# is not meant to sit resident: its worker pods hold their CPU and memory
+# whether or not a task is running, and that is most of what fs1-fs11
+# have free.  KubeRay (install-kuberay.sh) turns this manifest into pods.
+#
+# Everything mount- and security-related is copied from the Job template,
+# where the comments explain each hard-won piece: the repo as a subPath (not
+# the PVC root — relabelling the whole Dropbox is what wedged pods), the
+# emptyDir home around it (the image's /home/prent is root's), seLinux level
+# s0, uid 1000, node affinity to the nodes that can mount dropbox-pvc.
+#
+# ── Sizing (24 Oct 2026) ──────────────────────────────────────────────────
+# One worker pod per node, sized to what the node has FREE after its resident
+# pods (Ceph, monitoring, the jupyter deployment), not to its allocatable
+# total.  A task takes 4 CPU (matching VITERBI_WORKERS=4; more workers than
+# that only contend, see the Job template) so each pod's CPU is a multiple
+# of 4.  Memory is 2.5Gi per task (what a task declares to Ray) plus ~1Gi for
+# the raylet and the 0.5GB object store -- 11/9/6Gi, down from a flat 12Gi
+# that left fs2 and fs5 unable to fit a worker at all.
+#
+#            free before the run    pod         tasks   left
+#   fs7         17.4 / 14.6Gi       16 / 11Gi     4     1.4 / 3.6Gi
+#   fs9         19.1 / 15.6Gi       16 / 11Gi     4     3.1 / 4.6Gi
+#   fs1         14.3 / 25.0Gi       12 /  9Gi     3     2.3 / 16Gi   (358H, low power, stays on balanced)
+#   fs2         15.6 /  9.8Gi       12 /  9Gi     3     3.6 / 0.8Gi  (immich-server, immich-postgres)
+#   fs6         11.4 / 15.5Gi        8 /  6Gi     2     3.4 / 9.5Gi  (w12 until 3 Nov: Ceph's mds-b and mgr-a took 0.7 CPU)
+#   fs8         14.2 / 17.1Gi       12 /  9Gi     3     2.2 / 8.1Gi
+#   fs3          9.7 / 16.9Gi        8 /  6Gi     2     1.7 / 11Gi   (lost ~4.5 CPU since 10/21)
+#   fs4         11.4 / 34.8Gi        8 /  6Gi     2     3.4 / 29Gi   (mds-b, mgr-b, 3 OSDs, toolbox: 2 CPU)
+#   fs5         16.1 /  8.7Gi        8 /  6Gi     2     8.1 / 2.7Gi  (ONLY with the LLM server at 0:
+#                                                              jupyter 16Gi + 4 OSDs 16.4 + immich-ml 4)
+#   fs10        11.5 / 29.0Gi        8 /  6Gi     2     3.5 / 23Gi   (added 7 Nov 2026: Prometheus, zot, open-webui)
+#   fs11        11.5 / 29.3Gi        8 /  6Gi     2     3.5 / 23Gi   (added 7 Nov 2026)
+#                                                    29 concurrent tasks
+#   (w16 2 x 4 + w12 3 x 3 + w8 6 x 2; 25 before fs10/fs11, after fs6 moved to w8)
+#   plus the head (0.5 CPU / 1.5Gi requested) on fs1, fs4 or fs9 -- see the
+#   headGroupSpec comment.  ray-ratchet.sh scales vllm/strata-flash-next
+#   to 0 for the run (it holds 4 CPU / 12Gi on fs5) and back afterwards.
+#
+# fs6 vs fs9 (10/21 run): per physical core the two Ryzens tuned identically
+# (2.63 / 8 cores = 4.00 / 12 cores = 0.33); fs6's faster passes came from
+# each of its 2 tasks having whole cores while fs9's 4 shared SMT. A 3rd task
+# on fs6 shares cores too, so its passes slow a little, but the node does more.
+#
+# The Ceph daemons that are Deployments (mds, mgr, rgw, operator, toolbox)
+# move when a node goes down: fs2's memory upgrade (16 -> 32GB, 5 Oct) put
+# ~6 CPU of them on fs3 and the 2-CPU toolbox on fs2, and fs2 and fs3 went
+# from 16-CPU workers to Pending; fs2's removal put the toolbox on fs4,
+# leaving it 10.9 CPU (too few for 12), so fs4 got its own 8-CPU group.
+# After any reboot, recheck "committed"
+# (`kubectl describe node fsN | grep -A12 Allocated`) before a run.
+#
+# Requests equal limits (Guaranteed QoS) so Ray's idea of the node matches
+# what the kubelet enforces.  A task declares memory=2.5GiB to Ray so four fit
+# in a 12Gi pod with the object store taken out — the Job template allowed
+# 8Gi per task but requested 1Gi, and the real peak has not been measured;
+# the Ray dashboard shows it per task, adjust --task_memory_gb in
+# ray_ratchet.py if it turns out larger.  If a pod is Pending, something new
+# is resident on that node: `kubectl describe node fsN | grep -A12 Allocated`.
+apiVersion: ray.io/v1
+kind: RayCluster
+metadata:
+  name: tuning
+  labels:
+    app: ray-tuning
+spec:
+  rayVersion: "2.58.0"        # must match the ray in the image (parallel-jobs/Containerfile RAY_VER)
+
+  headGroupSpec:
+    rayStartParams:
+      # No tasks on the head: it runs the GCS, the dashboard and the ratchet
+      # driver, and a 4-CPU tuning next to those would starve them.
+      num-cpus: "0"
+      dashboard-host: "0.0.0.0"
+    # The dashboard's NodePort is the separate Service at the end of this
+    # file, not a headService here: KubeRay appends its own generated ports
+    # to a user-supplied headService, so a fixed nodePort on the dashboard
+    # port collides with the generated copy and the Service is rejected.
+    template:
+      metadata:
+        labels:
+          app: ray-tuning
+      spec:
+        securityContext:
+          seLinuxOptions:
+            level: s0
+        # The head shares a node with one of the workers, so it can only go
+        # where the table's arithmetic leaves room for it after that worker:
+        # fs4 (3.4 CPU, 29Gi left) and fs9 (3.1, 4.6Gi).  Not fs1 since 21 Nov 2026: its
+        # desktop holds ~21 GiB of 30 that the kubelet does not see, and the head was
+        # OOM-killed there with the w12 worker (see w12 below).
+        # Not fs6 (0.1 CPU left since its 3rd slot, 10/24/26), fs2 (0.8Gi),
+        # fs7, fs8, fs3 or fs5.
+        # Anywhere else it takes the CPU the node's worker needed and that
+        # worker sits Pending — which is what happened on fs3 the first time.
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+              - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: In
+                  values: [fs4]
+        containers:
+        - name: ray-head
+          image: quay.io/prentrodgers/python-music:0.11
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+          ports:
+          - containerPort: 6379
+            name: gcs
+          - containerPort: 8265
+            name: dashboard
+          - containerPort: 10001
+            name: client
+          # KubeRay's default probes call wget, which python:3.12-slim does
+          # not have (curl is in the image).  Same endpoints, with curl.
+          livenessProbe: &head-probe
+            exec:
+              command: ["bash", "-c", "curl -sf http://localhost:52365/api/local_raylet_healthz && curl -sf http://localhost:8265/api/gcs_healthz"]
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 12
+          readinessProbe: *head-probe
+          # Small requests so it fits in that slack; burstable limits because
+          # select_best_and_render.py runs here at the end of a run.
+          resources:
+            requests: {cpu: "500m", memory: "1536Mi"}
+            limits:   {cpu: "6", memory: "3Gi"}     # 6, not 2: beside a render the node may be on powersave, and at 2 the
+                                                    # dashboard was throttled past its 30 s module start and the head crash-looped (13 Dec 2026)
+          volumeMounts: &mounts
+          - mountPath: /home/prent
+            name: home
+          - mountPath: /home/prent/Repos/One-footed-bride-tuning
+            name: ceph-files
+            subPath: Repos/One-footed-bride-tuning
+          - mountPath: /dev/shm
+            name: shm
+          env:
+          # Where the Ray dashboard's Metrics tab finds Grafana and Prometheus
+          # (kube-prometheus-stack, namespace prometheus).  The first two are
+          # for the head itself, in-cluster.  IFRAME_HOST is what the BROWSER
+          # loads the embedded panels from: Grafana's NodePort, on the same
+          # host IP as this dashboard's NodePort (headService above) so the
+          # browser treats them as one site and sends the Grafana login
+          # cookie into the iframes.  Open the dashboard on THIS IP
+          # (fs7, which also runs Grafana), not another node's, or the
+          # frames show login pages instead.  Grafana must also allow
+          # embedding at all; see k8s-prometheus-stack-values.yaml.
+          # Scraping is k8s-ray-monitoring.yaml, the dashboards
+          # ray-grafana-dashboards.sh.  Head only: workers serve no dashboard.
+          - name: RAY_GRAFANA_HOST
+            value: "http://kube-prometheus-stack-grafana.prometheus:80"
+          - name: RAY_PROMETHEUS_HOST
+            value: "http://kube-prometheus-stack-prometheus.prometheus:9090"
+          - name: RAY_GRAFANA_IFRAME_HOST
+            value: "http://192.168.68.14:30814"
+          - name: RAY_PROMETHEUS_NAME
+            value: "Prometheus"
+          # The tuner's environment, shared with the workers below.
+          - name: FRESH
+            value: "0"
+          - name: VITERBI_WORKERS
+            value: "4"
+          - name: SFDIR
+            value: "/home/prent/Music/sflib"
+          - name: SSDIR
+            value: "/home/prent/Music/sflib"
+          - name: TZ
+            value: "America/Los_Angeles"
+          - name: HOME
+            value: "/home/prent"
+          - name: LOGNAME
+            value: "prent"
+        volumes: &volumes
+        - name: home
+          emptyDir: {}
+        - name: ceph-files
+          persistentVolumeClaim:
+            claimName: dropbox-pvc
+            readOnly: false
+        # Ray's object store lives in /dev/shm; a container's default 64MB
+        # makes Ray fall back to /tmp with a warning.  Tasks here return a
+        # dict of a dozen numbers, so the store (rayStartParams below) is
+        # small and this only needs to be a little bigger than it.
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Gi
+        imagePullSecrets:
+        - name: regcred
+
+  workerGroupSpecs:
+  # Three groups differing only in size and node list — see the table above.
+  # The group name is in the pod name (tuning-w16-worker-xxxxx).
+  - groupName: w16
+    replicas: 1
+    minReplicas: 1
+    maxReplicas: 1
+    rayStartParams:
+      num-cpus: "16"
+      object-store-memory: "500000000"
+    template:
+      metadata:
+        labels:
+          app: ray-tuning
+      spec:
+        securityContext:
+          seLinuxOptions:
+            level: s0
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+              - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: In
+                  values: [fs7]
+          # One pod per node: a second on the same node would not fit anyway,
+          # and this makes the failure a clear Pending instead of a surprise.
+          podAntiAffinity: &one-per-node
+            requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: ray-tuning
+                  ray.io/node-type: worker
+        containers:
+        - name: ray-worker
+          image: quay.io/prentrodgers/python-music:0.11
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+          livenessProbe: &worker-probe
+            exec:
+              command: ["bash", "-c", "curl -sf http://localhost:52365/api/local_raylet_healthz"]
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 12
+          readinessProbe: *worker-probe
+          resources:
+            requests: {cpu: "16", memory: "11Gi"}
+            limits:   {cpu: "16", memory: "11Gi"}
+          volumeMounts: *mounts
+          env: &env
+          # The tuner's environment, as in the Job template.  Ray worker
+          # processes inherit the raylet's environment, and the task's
+          # subprocess inherits theirs, so this reaches grid_search.sh.
+          - name: FRESH
+            value: "0"
+          - name: VITERBI_WORKERS
+            value: "4"
+          - name: SFDIR
+            value: "/home/prent/Music/sflib"
+          - name: SSDIR
+            value: "/home/prent/Music/sflib"
+          - name: TZ
+            value: "America/Los_Angeles"
+          - name: HOME
+            value: "/home/prent"
+          - name: LOGNAME
+            value: "prent"
+        volumes: *volumes
+        imagePullSecrets:
+        - name: regcred
+
+  # fs1 left w12 on 21 Nov 2026: its desktop session holds ~20 GiB of its 30, which the
+  # kubelet does not count, and three tasks on top ran it out of memory (desktop frozen,
+  # node NotReady for five minutes, Grafana OOM-killed).
+  - groupName: w12
+    replicas: 1
+    minReplicas: 1
+    maxReplicas: 1
+    rayStartParams:
+      num-cpus: "12"
+      object-store-memory: "500000000"
+    template:
+      metadata:
+        labels:
+          app: ray-tuning
+      spec:
+        securityContext:
+          seLinuxOptions:
+            level: s0
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+              - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: In
+                  values: [fs8]
+          podAntiAffinity: *one-per-node
+        containers:
+        - name: ray-worker
+          image: quay.io/prentrodgers/python-music:0.11
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+          livenessProbe: *worker-probe
+          readinessProbe: *worker-probe
+          resources:
+            # Requests 11, not 12 (8 Nov 2026): fs1 has 16 allocatable and its other pods
+            # (Ceph CSI plugins, kserve, cdi, kubevirt...) request 4.41, so 12 left this
+            # worker Pending and ray-ratchet.sh gave up.  The limit and num-cpus stay 12,
+            # so it still runs three 4-CPU tasks; QoS becomes Burstable.
+            requests: {cpu: "11", memory: "9Gi"}
+            limits:   {cpu: "12", memory: "9Gi"}
+          volumeMounts: *mounts
+          env: *env
+        volumes: *volumes
+        imagePullSecrets:
+        - name: regcred
+
+  # The nodes with room for 2 tasks, not 3 (10/24/26): fs4 (Ceph toolbox, mds-b,
+  # mgr-b, 3 OSDs: 11.4 CPU free), fs3 (9.7 free) and fs5 (jupyter, 4 OSDs and
+  # immich's machine learning leave it 8.7Gi -- and only once ray-ratchet.sh has
+  # scaled the llama.cpp server off it). Back to w12 when they have room again.
+  # fs10 and fs11 (7 Nov 2026): 12-CPU nodes with ~0.5 CPU resident, so 11.5
+  # free -- short of w12's 12.  fs10 holds Prometheus, Alertmanager, the zot
+  # registry and open-webui; fedora-d may land on either (100m / 100Mi now).
+  - groupName: w8
+    replicas: 3
+    minReplicas: 3
+    maxReplicas: 3
+    rayStartParams:
+      num-cpus: "8"
+      object-store-memory: "500000000"
+    template:
+      metadata:
+        labels:
+          app: ray-tuning
+      spec:
+        securityContext:
+          seLinuxOptions:
+            level: s0
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+              - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: In
+                  values: [fs4, fs10, fs11]
+          podAntiAffinity: *one-per-node
+        containers:
+        - name: ray-worker
+          image: quay.io/prentrodgers/python-music:0.11
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+          livenessProbe: *worker-probe
+          readinessProbe: *worker-probe
+          resources:
+            requests: {cpu: "8", memory: "6Gi"}
+            limits:   {cpu: "8", memory: "6Gi"}
+          volumeMounts: *mounts
+          env: *env
+        volumes: *volumes
+        imagePullSecrets:
+        - name: regcred
+---
+# The Ray dashboard on the LAN, like Grafana:  http://<any node IP>:30265
+# — no port-forward.  A Service of our own beside KubeRay's tuning-head-svc
+# (which stays ClusterIP and carries gcs, the port the workers join
+# through); it selects the head pod by the labels KubeRay gives it.
+#
+# Same host IP as Grafana's NodePort (30814) means the two are one site to
+# the browser, so the Grafana login cookie reaches the panels the
+# dashboard's Metrics tab embeds — Grafana needs allow_embedding, not
+# anonymous access.
+#
+# Trade-off, chosen 20 Sep 2026: the Ray dashboard has no login of its own
+# and its API submits jobs, so while the cluster is up anyone on the LAN
+# can run code on it.  The cluster only exists for the hours of a run
+# (ray-ratchet.sh deletes it, and this Service with it), and the LAN is
+# the one kubectl runs from.  Prefer a port-forward?  Delete this Service
+# and use   kubectl port-forward svc/tuning-head-svc 8265:8265
+apiVersion: v1
+kind: Service
+metadata:
+  name: tuning-dashboard
+  labels:
+    app: ray-tuning
+spec:
+  type: NodePort
+  selector:
+    ray.io/cluster: tuning
+    ray.io/node-type: head
+  ports:
+  - name: dashboard
+    port: 8265
+    targetPort: 8265
+    nodePort: 30265
