@@ -27276,7 +27276,7 @@ _______________________
       Camera angles:
       Soloists
 
-cam 40      Cam 40 Soloists (recorder, trumpet, oboe, violin) — all four, straight on.
+      Cam 40 Soloists (recorder, trumpet, oboe, violin) — all four, straight on.
       Cam 48 Recorder and Trumpet and Cam 47 Violin and Oboe — the two pairs.
       Cam 41 Winds (recorder, trumpet, oboe) — the three winds from the left.
       Cam 87 Recorder, Cam 12 Violin Close, Cam 22 Trumpet Hands — individual close-ups.
@@ -27290,3 +27290,107 @@ cam 40      Cam 40 Soloists (recorder, trumpet, oboe, violin) — all four, stra
 
       Cam 49 Whole Band — best for judging how far the soloists stand apart from the ripieno.
       Cam 1 Audience Wide — the same from the house.
+      Claude started the render, with all three movements appended to one mp3 and npy file.
+            
+            SHARE=1 PER_CARD="2 fs5=1 fs6=1" ARC_MAX="fs5=2000 fs6=2000" SCRIPT=concert_stage.py BLEND=Alcorcon_Brandenburg.blend ./render_farm.sh --npy Uploads/b1047r_recital.npy --tempo 60 --duration 688.79 --out frames_b1047r_recital_v1 --engine cycles --cycles-hw-rt --samples 256 --title none
+
+      Monitor:
+            ./render_farm.sh --progress && ./render_farm.sh --status
+      
+__________________
+12/13/26 Finished the render overnight.
+      Mux
+            ./concert_mux.sh frames_b1047r_recital_v1 Uploads/b1047r_recital b1047r_recital_v1.mp4
+      Retrieve from the PVC
+            cd ~/Dropbox/Uploads/Dp-brandenb
+            scp one-footed-bride-pod:Repos/One-footed-bride-tuning/b1047r_recital_v1.mp4 .
+
+      Next: Get rid of the instrument lift on accents. It's far too frequent for this piece. 
+
+      Later: See what the recent VRWT + Spring algorithm has actually achieved in terms of numbers. Specifically the maximum distance from a valid ratio any note or chord finds on 330-341. 
+            python chord_report.py --chorale bwv330 --input_numpy_file Archive/spring/d19h256m256 --tolerance 1 --limit_max 17 | head -n 6
+                  ________________________________________
+                  bwv330  bwv330-opt.npy
+                  /home/prent/Repos/One-footed-bride-tuning/Archive/spring/d19h256m256
+                  tolerance: 1, limit_max: 17, tonal diamond: (66, 3), chords: 140
+                  Average score: 51.6, max score: 80.0, max chord: 86
+                  Out of tolerance: 58 chords bent, 282.8 cents past tolerance in total, worst 11.1 (tuner score with 1000 per bent interval: average 3758.8, max 6070.0 at chord 110)
+      The lower the limit_max the lower the score, but the greater the total cents past tolerance.
+      For example limit_max 47:
+            python chord_report.py --chorale bwv330 --input_numpy_file Archive/spring/d19h256m256 --tolerance 1 --limit_max 47 | head -n 6
+                  ________________________________________
+                  bwv330  bwv330-opt.npy
+                  /home/prent/Repos/One-footed-bride-tuning/Archive/spring/d19h256m256
+                  tolerance: 1, limit_max: 47, tonal diamond: (470, 3), chords: 140
+                  Average score: 137.7, max score: 432.0, max chord: 68
+                  Out of tolerance: 56 chords bent, 124.0 cents past tolerance in total, worst 4.8 (tuner score with 1000 per bent interval: average 3065.7, max 4358.0 at chord 72)
+      This is without changing anything in the tuning. It stays constant to your ears. See how all of the chorales come out in this measure. My goal is none over tolerance 6. 
+            python chord_report.py --chorale bwv330 --input_numpy_file Archive/spring/d19h256m256 --tolerance 6 --limit_max 17 | head -n 6
+                  ________________________________________
+                  bwv330  bwv330-opt.npy
+                  /home/prent/Repos/One-footed-bride-tuning/Archive/spring/d19h256m256
+                  tolerance: 6, limit_max: 17, tonal diamond: (66, 3), chords: 140
+                  Average score: 51.6, max score: 80.0, max chord: 86
+                  Out of tolerance: 29 chords bent, 88.5 cents past tolerance in total, worst 6.1
+            for n in bwv{330..341} ; do python chord_report.py --chorale $n --input_numpy_file Archive/spring/d19h256m256 --tolerance 6 --limit_max 17 | head -n 6 ; done
+            All had this: tolerance: 6, limit_max: 17, tonal diamond: (66, 3), 
+                  ________________________________________
+                  bwv330  bwv330-opt.npy
+                  chords: 140
+                  Average score: 51.6, max score: 80.0, max chord: 86
+                  Out of tolerance: 29 chords bent, 88.5 cents past tolerance in total, worst 6.1 
+                  ________________________________________
+                  bwv331  bwv331-opt.npy
+                  chords: 160
+                  Average score: 49.9, max score: 88.0, max chord: 8
+                  Out of tolerance: 20 chords bent, 52.2 cents past tolerance in total, worst 5.2 
+                  ________________________________________
+                  bwv332  bwv332-opt.npy
+                  chords: 128
+                  Average score: 52.1, max score: 85.0, max chord: 74
+                  Out of tolerance: 18 chords bent, 40.1 cents past tolerance in total, worst 5.7 
+                  ________________________________________
+                  bwv333  bwv333-opt.npy
+                   chords: 160
+                  Average score: 53.2, max score: 100.0, max chord: 118
+                  Out of tolerance: 29 chords bent, 66.0 cents past tolerance in total, worst 4.1 
+                  ________________________________________
+                  bwv334  bwv334-opt.npy
+                  chords: 176
+                  Average score: 53.6, max score: 89.0, max chord: 136
+                  Out of tolerance: 30 chords bent, 66.3 cents past tolerance in total, worst 4.1 
+                  ________________________________________
+                  bwv335  bwv335-opt.npy
+                  chords: 128
+                  Average score: 51.5, max score: 101.0, max chord: 112
+                  Out of tolerance: 24 chords bent, 43.0 cents past tolerance in total, worst 4.1 
+                  ________________________________________
+                  bwv336  bwv336-opt.npy
+                  chords: 128
+                  Average score: 54.6, max score: 82.0, max chord: 54
+                  Out of tolerance: 21 chords bent, 61.4 cents past tolerance in total, worst 4.5 
+                  ________________________________________
+                  bwv337  bwv337-opt.npy
+                  chords: 192
+                  Average score: 57.3, max score: 100.0, max chord: 12
+                  Out of tolerance: 42 chords bent, 100.2 cents past tolerance in total, worst 4.5
+                  ________________________________________
+                  bwv338  bwv338-opt.npy
+                  chords: 160
+                  Average score: 53.8, max score: 100.0, max chord: 143
+                  Out of tolerance: 24 chords bent, 132.4 cents past tolerance in total, worst 6.9
+                  ________________________________________
+                  bwv339  bwv339-opt.npy
+                  chords: 204
+                  Average score: 47.8, max score: 89.0, max chord: 146
+                  Out of tolerance: 31 chords bent, 83.1 cents past tolerance in total, worst 5.5 
+                  ________________________________________
+                  bwv340  bwv340-opt.npy
+                  chords: 304
+                  Average score: 55.1, max score: 136.0, max chord: 58
+                  Out of tolerance: 53 chords bent, 143.9 cents past tolerance in total, worst 7.9
+                  ________________________________________
+                  bwv341  bwv341-opt.npy
+                  chords: 144
+                  Average score: 47.8, max score: 83.0, max chord: 21
+                  Out of tolerance: 21 chords bent, 45.6 cents past tolerance in total, worst 6.0 

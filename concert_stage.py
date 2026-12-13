@@ -74,6 +74,12 @@ VOICE_NAMES = {6: "xylophone", 8: "harp", 21: "Super Slinky", 22: "long string",
 # stereo picture, col 7, which WreckingCrew_v2.py sets from each part's seat. apply_ensemble fills this;
 # with a voice_map the desks do not share parts (SECTIONS is not used).
 VOICE_MAP = []
+# More that a stage's ensemble_json may set ("options": {...}; apply_ensemble):
+ACCENT_LIFT = 1.0        # accent_lift: share of a wind's bell swing on an accent (0: none - a piece full of accents)
+SOLOISTS = []            # soloists: the players the cameras favour (close-ups and the groups made only of them)
+SOLO_CLOSE_SHARE = 0.42  # with soloists, this share of the generated shots feature one player ...
+SOLO_WEIGHT = 3.0        # ... a soloist's playing counting this many times over when the shot is chosen
+BOW_REST_GAP = 0.0       # bow_rest: a bowed player with this long (s) or longer to wait lowers the bow (0: never)
 
 
 def mapped_player(voice, pan):
@@ -1132,9 +1138,33 @@ class BowedPlayer:
             out.append([s, stop_distance(L, k), f])
         return out
 
+    # Nothing to play for BOW_REST_GAP s or longer: the bow comes down to the player's side BOW_AFTER s
+    # after the last note (taking BOW_MOVE s) and is back on the string BOW_BEFORE s before the next.
+    BOW_AFTER, BOW_MOVE, BOW_BEFORE = 0.9, 1.3, 0.7
+
+    def bow_rest(self, t):
+        if BOW_REST_GAP <= 0:
+            return 0.0
+        if not hasattr(self, "_spans"):
+            self._spans = []
+            for n in sorted(self.notes, key=lambda n: n["t0"]):
+                if self._spans and n["t0"] - self._spans[-1][1] < BOW_REST_GAP:
+                    self._spans[-1][1] = max(self._spans[-1][1], n["t1"])
+                else:
+                    self._spans.append([n["t0"], n["t1"]])
+            self._starts = [s[0] for s in self._spans]
+        ss = lambda x: 0.0 if x <= 0 else 1.0 if x >= 1 else x * x * (3 - 2 * x)
+        i = bisect.bisect_right(self._starts, t) - 1
+        if i >= 0 and t < self._spans[i][1]:
+            return 0.0
+        down = 1.0 if i < 0 else ss((t - self._spans[i][1] - self.BOW_AFTER) / self.BOW_MOVE)
+        nxt = self._starts[i + 1] if i + 1 < len(self._starts) else None
+        up = 1.0 if nxt is None else ss((nxt - self.BOW_BEFORE - t) / self.BOW_MOVE)
+        return min(down, up)
+
     def state(self, t):
         cur = [p for p in self.plan if p[0]["t0"] <= t < p[0]["t1"] + 0.05]
-        st = {}
+        st = {"bow_rest": self.bow_rest(t)}
         if cur:
             n, a, b = cur[-1]
             u = min(1.0, (t - n["t0"]) / max(n["dur"], 1e-3))
@@ -1590,7 +1620,7 @@ class HeadPlanner:
             while t < duration + 30.0:
                 bl.append(t)
                 if rng.random() < BLINK_TWICE:
-                    bl.append(t + 0.28)
+                    bl.append(t + 0.42)
                 t += rng.uniform(*BLINK_GAP)
             self.blinks[k] = bl
 
@@ -1611,13 +1641,13 @@ class HeadPlanner:
         i = bisect.bisect_right(bl, t) - 1
         if i < 0:
             return 0.0
-        u = t - bl[i]
-        if u < 0.06:
-            return u / 0.06
-        if u < 0.10:
+        u = t - bl[i]                                    # 2026-12-13: a third of a second, was a fifth (hard to see)
+        if u < 0.08:
+            return u / 0.08
+        if u < 0.16:
             return 1.0
-        if u < 0.22:
-            return 1.0 - (u - 0.10) / 0.12
+        if u < 0.33:
+            return 1.0 - (u - 0.16) / 0.17
         return 0.0
 
     def angles(self, key, t, free=1.0):
@@ -1780,20 +1810,22 @@ def build_shots(per, duration, seed, fixed=None, lead=0.0, card=None, cue=None):
             continue
         r = rng.random()
         cam = None
-        if r < CLOSE_SHARE:                                   # one player: the loudest few, spread around
-            hold = rng.uniform(3.0, 5.0)
-            loud = sorted(((_energy(ns, t - lead, hold), p) for p, ns in per.items()
-                           if p in PLAYER_CAMS and (p not in recent[-3:] or len(per) == 1)), reverse=True)   # a soloist may come back
+        solo = set(SOLOISTS)
+        if r < (SOLO_CLOSE_SHARE if solo else CLOSE_SHARE):   # one player: the loudest few, spread around
+            hold = rng.uniform(3.0, 5.0) if not solo else rng.uniform(4.0, 6.5)
+            loud = sorted(((_energy(ns, t - lead, hold) * (SOLO_WEIGHT if p in solo else 1.0), p) for p, ns in per.items()
+                           if p in PLAYER_CAMS and (p not in recent[-(1 if p in solo else 3):] or len(per) == 1)), reverse=True)   # a soloist may come back
             loud = [p for e, p in loud[:3] if e > 0.25 * hold]   # sounding for a real share of the shot
             if loud:
                 player = rng.choice(loud)
                 recent.append(player)
                 cam = rng.choice([c for c in PLAYER_CAMS[player] if c != last] or PLAYER_CAMS[player])
-        elif r < CLOSE_SHARE + WIDE_SHARE:
+        elif r < (SOLO_CLOSE_SHARE if solo else CLOSE_SHARE) + (0.10 if solo else WIDE_SHARE):
             hold = rng.uniform(4.0, 6.0)
         else:                                                 # a group: the busiest few groups
             hold = rng.uniform(4.5, 7.0)
-            busy = sorted(((sum(_energy(per[p], t - lead, hold) for p in players if p in per), name)
+            busy = sorted(((sum(_energy(per[p], t - lead, hold) for p in players if p in per)
+                            * (SOLO_WEIGHT if solo and set(players) <= solo else 1.0), name)
                            for name, (players, *_rest) in cc.GROUP_CAMS.items()
                            if name != last and name not in recent[-2:]), reverse=True)
             busy = [name for e, name in busy[:3] if e > 0.25 * hold]
@@ -1993,13 +2025,19 @@ def apply_ensemble():
     """A small-ensemble stage (concert_duo.py) names its cast and cameras in "Stage Controls" ensemble_json:
     only those players are posed, looked at and filmed (the rest are hidden in that .blend). The full
     stage has no ensemble_json and is left as it is."""
-    global PLAYER_CAMS, WIDE_CAMS, VOICE_MAP
+    global PLAYER_CAMS, WIDE_CAMS, VOICE_MAP, ACCENT_LIFT, SOLOISTS, BOW_REST_GAP
     raw = bpy.data.objects["Stage Controls"].get("ensemble_json")
     if not raw:
         return
     ens = json.loads(raw)
     VOICE_MAP = [tuple(x) for x in ens.get("voice_map", [])]
+    opt = ens.get("options", {})
+    ACCENT_LIFT = float(opt.get("accent_lift", 1.0))
     cast = ens["players"]
+    SOLOISTS = [p for p in opt.get("soloists", []) if p in cast]
+    BOW_REST_GAP = float(opt.get("bow_rest", 0.0))
+    if opt:
+        print(f"[concert] options: {opt}")
     for k in [k for k in cp.PLAYERS if k not in cast]:
         del cp.PLAYERS[k]
     PLAYER_CAMS = {k: v for k, v in ens["player_cams"].items()}
@@ -2168,7 +2206,7 @@ class Performance:
             if isinstance(pl, Breathing):
                 st = dict(st or {}); st["breath"] = pl.breath(tm); st["lower"] = pl.lowered(tm)
                 if isinstance(pl, WindPlayer):
-                    st["bell"] = pl.bell(tm)
+                    st["bell"] = pl.bell(tm) * ACCENT_LIFT
             if 0 <= tm < self.duration:                       # heads still during the title cards
                 st = dict(st or {})
                 st["head"] = self.heads.angles(key, tm, st.get("lower", 1.0) if isinstance(pl, Breathing) else 1.0)

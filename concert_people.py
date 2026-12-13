@@ -566,6 +566,9 @@ def _rim(key, f):
     return mp, c, r, sum(far, Vector()) / len(far)
 
 
+REED_IN = 0.024            # an oboe's reed, this far past the lips
+
+
 def mouth_target(key, f, scale=1.0):
     """-> (where the person's mouth goes, world; "lips" or "mouth": which point of the face that is)."""
     import concert_poses as cp
@@ -578,6 +581,17 @@ def mouth_target(key, f, scale=1.0):
         ax = (rig.matrix_world.to_3x3() @ Vector((1, 0, 0))).normalized()
         axis = o + ax * (m - o).dot(ax)                       # the tube's axis, level with the mouth
         return axis + UP * FLUTE_DOWN - f * FLUTE_OUT, "mouth"
+    if kind == "Oboe":                                       # the double reed goes INTO the mouth: REED_IN of it
+        rig = bpy.data.objects.get(key)                       # between the lips (the puppet's mouth point lay
+        reed = next((o for o in (rig.children_recursive if rig else [])        # 3 cm above the reed's line)
+                     if o.type == "MESH" and "Reed" in o.name), None)
+        if reed is not None:
+            vs = [reed.matrix_world @ v.co for v in reed.data.vertices]
+            top, low = max(v.z for v in vs), min(v.z for v in vs)
+            tip = [v for v in vs if v.z > top - 0.003]
+            foot = [v for v in vs if v.z < low + 0.003]
+            tip, foot = sum(tip, Vector()) / len(tip), sum(foot, Vector()) / len(foot)
+            return tip - (tip - foot).normalized() * REED_IN, "mouth"
     rim = _rim(key, f) if kind in ("Trumpet", "Trombone", "Tuba", "French Horn") else None
     if rim is None:
         return m, "mouth"
@@ -681,6 +695,8 @@ def under_chin(key, rounds=3):
     inst, hum = bpy.data.objects.get(key), bpy.data.objects.get(rig_name(key))
     if inst is None or hum is None or "jaw" not in hum.pose.bones:
         return
+    if "ofb_chin_base" in inst:                              # seated again: from scratch
+        del inst["ofb_chin_base"]
     moved = Vector()
     for _ in range(rounds):
         bpy.context.view_layer.update()
@@ -692,6 +708,8 @@ def under_chin(key, rounds=3):
         moved += d
         bpy.context.view_layer.update()
         cp.pose(key)
+    # from here on concert_poses.pose moves it with the chin, frame by frame, from this place
+    inst["ofb_chin_base"] = [v for row in inst.matrix_world for v in row]
     print(f"[people] {key}: brought {moved.length * 100:.0f} cm to the chin")
 
 
@@ -880,6 +898,10 @@ class HumanPlayer:
             q = Quaternion(q.axis, REACH_LEAN)
         fk.set_rot("spine05", q.to_matrix() @ fk.pose("spine05").to_3x3())
         fk.set_rot("neck01", q.inverted().to_matrix() @ fk.pose("neck01").to_3x3())
+
+    def chin_point(self):
+        """Where the chinrest goes: the underside of the chin as last posed, world."""
+        return self.rig.matrix_world @ self.fk.tail("jaw") - UP * CHIN_SKIN
 
     def pose(self, state, recs, body_world, feet=None):
         """recs: {"L"/"R": concert_poses.pose_arm's solution, world}; body_world: the puppet body's matrix

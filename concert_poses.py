@@ -995,6 +995,33 @@ def press_depth(key, x, i):
     return _live_spec(key)[1](x, i)
 
 
+def bow_at_rest(key, frog, along, normal, w):
+    """The bow on its way (w = 0..1) from the string to the player's side: held by the frog beside the
+    right hip (a seated player's thigh), pointing down and a little forward, the hair turned inward."""
+    if w <= 0.0:
+        return frog, along, normal
+    p, f, l, up = frame(key); right = -l
+    S = shoulders(key)["R"]
+    if sk.LAYOUT[key]["seated"]:
+        frog1, along1 = S - UP * 0.52 + right * 0.09 + f * 0.05, (UP * 0.70 - f * 0.62 - right * 0.18).normalized()
+    else:                                                    # the arm hanging loose, all but straight
+        frog1, along1 = S - UP * 0.61 + right * 0.05 + f * 0.03, (UP * 0.92 - f * 0.36 - right * 0.06).normalized()
+    # (`along` runs from the tip to the frog, so these point up and back: the tip hangs down and forward)
+    # out and round, not through the instrument: the hand swings forward of the straight line midway
+    bulge = (f * 0.10 + right * 0.08) * math.sin(math.pi * w)
+    a = (along * (1.0 - w) + along1 * w)
+    n = (normal * (1.0 - w) + (-right) * w)
+    return frog + (frog1 - frog) * w + bulge, (a.normalized() if a.length > 1e-6 else along1), n
+
+
+def rest_pole(key, pole, w):
+    """The bow arm's elbow, as the bow comes down: behind the arm, not out to the side."""
+    if w <= 0.0:
+        return pole
+    p, f, l, up = frame(key)
+    return pole * (1.0 - w) + (-f * 1.0 - UP * 0.15 - l * 0.10) * w
+
+
 def pose_bow(bow_name, frog, along, normal):
     ob = bpy.data.objects.get(bow_name)
     if not ob:
@@ -1163,9 +1190,10 @@ def hands_violin(state=None, key="Violin"):
     along = (along + Zw * tilt).normalized()
     fd = reachable_frog_dist(key, contact, along, st.get("frog_dist", 0.22))
     frog = contact + along * fd                               # bow position: 0.05 (at the frog) .. 0.70 (at the tip)
+    frog, along, Zw = bow_at_rest(key, frog, along, Zw, st.get("bow_rest", 0.0))
     pose_bow(f"{key} Bow", frog, along, Zw)
     rh = bow_grip(frog, along, Zw, f)
-    return {"L": lh, "R": rh}, {"L": -UP + right * 0.5 + f * 0.1, "R": -UP + right * 0.9}
+    return {"L": lh, "R": rh}, {"L": -UP + right * 0.5 + f * 0.1, "R": rest_pole(key, -UP + right * 0.9, st.get("bow_rest", 0.0))}
 
 
 def hands_viola(state=None, key="Viola"):
@@ -1198,9 +1226,10 @@ def hands_cello(state=None, key="Cello"):
     along = Yc if Yc.dot(right) > 0 else -Yc
     along = (along - UP * 0.15 + Zc * (bow_string - 1.5) * 0.12).normalized()
     frog = contact + along * reachable_frog_dist(key, contact, along, st.get("frog_dist", 0.30))
-    pose_bow(f"{key} Bow", frog, along, Zc)
-    rh = bow_grip(frog, along, Zc, f)
-    return {"L": lh, "R": rh}, {"L": l * 1.0 - UP * 0.25, "R": -UP + right * 0.7}
+    frog, along, Zb = bow_at_rest(key, frog, along, Zc, st.get("bow_rest", 0.0))
+    pose_bow(f"{key} Bow", frog, along, Zb)
+    rh = bow_grip(frog, along, Zb, f)
+    return {"L": lh, "R": rh}, {"L": l * 1.0 - UP * 0.25, "R": rest_pole(key, -UP + right * 0.7, st.get("bow_rest", 0.0))}
 
 
 # ---- chromatic finger pianos (49 tines, piano layout) ----
@@ -2058,7 +2087,28 @@ def pose_head(key, angles=None, blink=0.0):
 
 
 def pose(key, state=None, pup=None):
-    """Pose one player (and its bow/mallets/slide) for a musical state."""
+    """Pose one player (and its bow/mallets/slide) for a musical state.
+    A violin or viola goes where its player's chin goes: the person's trunk leans with the bow arm's
+    reach and the head turns a little, and an instrument left where it was slid about under the chin. So
+    it is posed twice: once with the instrument at its seat (its "ofb_chin_base", concert_people.under_chin),
+    and again with it moved to where that put the chin."""
+    inst = bpy.data.objects.get(key)
+    if (inst is not None and "ofb_chin_base" in inst and bpy.data.objects.get(f"Human - {key}") is not None
+            and kind(key) != "Piano"):
+        import concert_people
+        human = concert_people.human_for(key)
+        b = list(inst["ofb_chin_base"])
+        base = Matrix([b[0:4], b[4:8], b[8:12], b[12:16]])
+        inst.matrix_world = base
+        _pose(key, state, pup)
+        d = human.chin_point() - base @ Vector(concert_people.CHIN_REST)
+        if d.length > 0.12:                                   # never thrown across the stage by a bad pose
+            d = d.normalized() * 0.12
+        inst.matrix_world = Matrix.Translation(d) @ base
+    return _pose(key, state, pup)
+
+
+def _pose(key, state=None, pup=None):
     human = None
     if bpy.data.objects.get(f"Human - {key}") is not None:   # a MakeHuman person sits there
         if kind(key) == "Piano":                             # concert_human.py: the same state moves bones

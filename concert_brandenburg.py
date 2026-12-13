@@ -77,6 +77,15 @@ LAYOUT = {
 TIGHT = ["Cam 1 Audience Wide", "Cam 2 Front Row Left"]   # house cameras zoomed in until the band fills the frame
 HARPSI_POS = (-0.95, 1.25, 0.0)      # where the harpsichordist sits, facing stage left like a pianist
 HARPSI_FACING = (1.0, 0.0, 0.0)
+TRUMPET_SCALE = 0.6                  # a baroque trumpet in the hands: this much of the modern one
+SOLOISTS = ["Recorder", "Trumpet", "Oboe", "Violin"]
+# For concert_stage.py (ensemble_json "options"): no swing of the bell on accents (this piece is all accents),
+# the cameras favour the soloists, and a string player with BOW_REST s or more to wait lowers the bow.
+OPTIONS = {"accent_lift": 0.0, "soloists": SOLOISTS, "bow_rest": 8.0}
+# Dolly shots: (lens, the players the run passes). A run stops where the camera would see past the end of
+# the backdrop (BACKDROP_HALF wide at BACKDROP_Y), less a margin.
+DOLLY = {"Cam 50 Dolly Front Row": (35, SOLOISTS), "Cam 51 Dolly Second Row": (32, None)}
+BACKDROP_HALF, BACKDROP_Y, DOLLY_MARGIN = 9.5, 6.2, 0.5
 BASS_SCALE = 1.25
 BASS_CLEAR = 0.02                    # the bass's lower end this far above the podium (the pin goes into it)
 
@@ -182,7 +191,9 @@ def build_harpsichord(M, rig, C):
         _wall(B, a, b, H_BOARD, H_TOP, H_WALL, 0)
         _wall(B, a, b, H_TOP - 0.004, H_TOP + 0.001, H_WALL + 0.002, 1)        # a gold line round the rim
     # the keywell: the bed under the keys, the cheeks either side of them, the nameboard behind
-    B.box(((xs + xt) / 2, -0.085, (H_BOTTOM - cp.WHITE_T - 0.004) / 2), (xt - xs, 0.17, -cp.WHITE_T - 0.004 - H_BOTTOM), mi=0)
+    # (the bed between the cheeks only: run under them, its ends lay in the same plane as the cheeks' outer
+    # faces, and that patch of the case flickered dark in Cycles)
+    B.box(((xl + xr) / 2, -0.085, (H_BOTTOM - cp.WHITE_T - 0.004) / 2), (xr - xl + 0.006, 0.168, -cp.WHITE_T - 0.004 - H_BOTTOM), mi=0)
     for x0, x1 in ((xs, xl - 0.004), (xr + 0.004, xt)):
         B.box(((x0 + x1) / 2, -0.085, (H_BOTTOM + H_TOP) / 2), (x1 - x0, 0.17, H_TOP - H_BOTTOM), mi=0)
         B.box(((x0 + x1) / 2, -0.085, H_TOP - 0.0015), (x1 - x0 + 0.002, 0.172, 0.005), mi=1)
@@ -364,6 +375,35 @@ def make_bass(key="Double Bass"):
     print(f"[brandenburg] {key}: the cello x{BASS_SCALE:g}, on a {z:.2f} m podium")
 
 
+def make_trumpet(key="Trumpet"):
+    """The trumpet TRUMPET_SCALE times the size about the rim of its mouthpiece, which stays at the lips."""
+    rig = bpy.data.objects[key]
+    bpy.context.view_layer.update()
+    p, f, l, up = sk.frame_for(key)
+    rim = cpe._rim(key, f)
+    c = rim[1] if rim else Vector(sk.head_mouth(key))
+    rig.matrix_world = Matrix.Translation(c) @ Matrix.Scale(TRUMPET_SCALE, 4) @ Matrix.Translation(-c) @ rig.matrix_world
+    rig["rest_matrix"] = [v for row in rig.matrix_world for v in row]      # concert_poses.lower_instrument
+    bpy.context.view_layer.update()
+    print(f"[brandenburg] {key}: x{TRUMPET_SCALE:g} about the mouthpiece")
+
+
+def dolly_runs(players):
+    """{dolly camera: [y, z, target y, z, x from, x to, lens]}: along its players, never past the backdrop."""
+    out = {}
+    for name, (lens, who) in DOLLY.items():
+        y, z, ty, tz, _x0, _x1, _lens = cc.DOLLY_CAMS[name]
+        xs = [sk.LAYOUT[k]["pos"][0] for k in (who or players)]
+        lim = BACKDROP_HALF - DOLLY_MARGIN - (BACKDROP_Y - y) * 18.0 / lens
+        x0, x1 = max(min(xs) - 0.4, -lim), min(max(xs) + 0.4, lim)
+        out[name] = [y, z, ty, tz, x0, x1, lens]
+        cam = bpy.data.objects.get(name)
+        if cam is not None:
+            cam.data.lens = lens
+        print(f"[brandenburg] {name}: {lens} mm, x {x0:+.2f} .. {x1:+.2f} (the backdrop allows +-{lim:.2f})")
+    return out
+
+
 # ─────────────────────────────── build ───────────────────────────────
 def _tables():
     co.SECOND, co.LAYOUT, co.GROUP_CAMS = dict(CLONES), dict(LAYOUT), dict(GROUP_CAMS)
@@ -395,6 +435,7 @@ def build(people=True):
             rs.move_player(key, (x, y, z), rebuild=False)
             moved.append(key)
     make_bass()
+    make_trumpet()
     add_harpsichord()
     hidden = duo.hide_others(set(CAST))
     for name in ("Riser", "Riser Skirt", "Riser Nosing Tape"):
@@ -420,11 +461,7 @@ def build(people=True):
     co.place_cams()
     tighten()
     players = cast()
-    xs = [sk.LAYOUT[k]["pos"][0] for k in players]
-    dol = {}
-    for name in DOLLIES:
-        y, z, ty, tz, _x0, _x1, lens = cc.DOLLY_CAMS[name]
-        dol[name] = [y, z, ty, tz, min(xs) - 0.5, max(xs) + 0.5, lens]
+    dol = dolly_runs(players)
     ens = {
         "players": players,
         "player_cams": {k: [c for c in cs.PLAYER_CAMS.get(k, []) if c in bpy.data.objects] for k in players},
@@ -432,6 +469,7 @@ def build(people=True):
         "wide_cams": [c for c in WIDE if c in bpy.data.objects],
         "dolly_cams": dol,
         "voice_map": VOICE_MAP,
+        "options": OPTIONS,
     }
     retitle(ens)
     bpy.data.objects["Stage Controls"]["ensemble_json"] = json.dumps(ens)
