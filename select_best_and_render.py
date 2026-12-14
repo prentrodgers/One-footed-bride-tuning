@@ -244,6 +244,8 @@ def high_share(arr, limit_max, tolerance, sounding=None):
     return chord_report.high_prime_share(arr, limit_max, tolerance, sounding=sounding)[0]
 
 
+HIGH_TIE = 0.5   # percent: 'best' treats high-prime shares in the same half-point band as equal
+
 SORT_KEYS = {
     # GapSum under GOOD_GAPSUM first, then the fewest high primes, then the lowest chord average;
     # a chorale with no such tuning leads with its lowest GapSum, the most listenable of the rest
@@ -265,6 +267,21 @@ SORT_KEYS = {
     'over20': lambda r: (r['g']['over20'], r['g']['total']),
     'name':   lambda r: r['dir'],
 }
+
+
+def settle_high_ties(rows):
+    """After the 'best' sort: among the rows under GOOD_GAPSUM, a run of rows whose high-prime share is
+    within HIGH_TIE of the run's first counts as a tie, settled by the lower GapSum + Bend, then the
+    lower chord average. On bwv336 a 9.0-cent bend at 4.3% had been listed above no bend at all at 4.6%."""
+    good = [r for r in rows if r['rough'] < GOOD_GAPSUM]
+    out, i = [], 0
+    while i < len(good):
+        j = i
+        while j < len(good) and good[j]['high'] - good[i]['high'] <= HIGH_TIE:
+            j += 1
+        out += sorted(good[i:j], key=lambda r: (r['rough'], r['avg']))
+        i = j
+    rows[:len(good)] = out
 
 
 def main():
@@ -359,7 +376,7 @@ def main():
 
     for version in args.chorale_list:
         print(f'\n{"=" * 108}')
-        order = (f'best: GapSum + Bend < {args.good_gapsum:g} first, then fewest high primes, then lowest ChordAvg'
+        order = (f'best: GapSum + Bend < {args.good_gapsum:g} first, then fewest high primes (within {HIGH_TIE:g}%: lowest GapSum + Bend), then lowest ChordAvg'
                  if args.sort_by == 'best' else f'{args.sort_by} (ordering only, not a ranking)')
         print(f'Chorale: {version}   sorted by {order}')
         print(f'{"=" * 108}')
@@ -402,6 +419,8 @@ def main():
             continue
 
         rows.sort(key=SORT_KEYS[args.sort_by])
+        if args.sort_by == 'best':
+            settle_high_ties(rows)
 
         ms = int(args.max_cents_slide)
         print(f'  {"Directory":<30} {"sfx":<6} {"t":>2} {"ratio":>6} {"lm":>3} '
@@ -443,7 +462,8 @@ def main():
 
     print(f'\n{"=" * 108}')
     if args.sort_by == 'best':
-        print(f'Leading row per chorale: GapSum + Bend < {args.good_gapsum:g} with the fewest high primes, '
+        print(f'Leading row per chorale: GapSum + Bend < {args.good_gapsum:g} with the fewest high primes '
+              f'(within {HIGH_TIE:g}% is a tie, settled by the lower GapSum + Bend), '
               f'or, where none is, the lowest GapSum + Bend.')
     else:
         print('Report only — no winner was chosen. Row order reflects --sort_by.')

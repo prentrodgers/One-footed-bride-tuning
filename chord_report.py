@@ -429,6 +429,9 @@ def main():
                    help='Used only when the path encodes no tolerance (default: 1)')
     p.add_argument('--limit_max', type=int, default=17,
                    help='Used only when the path encodes no limit_max (default: 17)')
+    p.add_argument('--force_params', action='store_true',
+                   help='Use --tolerance and --limit_max even when the file or directory name '
+                        'encodes its own (to judge a t3 lm19 tuning at tolerance 1, limit 17)')
     args = p.parse_args()
 
     path = args.input_numpy_file
@@ -453,7 +456,10 @@ def main():
         print(f'Cannot tell the chorale from {os.path.basename(path)} — '
               'it does not start with bwvNNN. Pass --chorale.', file=sys.stderr)
         return 1
-    tolerance, limit_max = params_for(path, args.tolerance, args.limit_max)
+    if args.force_params:
+        tolerance, limit_max = args.tolerance, args.limit_max
+    else:
+        tolerance, limit_max = params_for(path, args.tolerance, args.limit_max)
 
     tonal_diamond = atu.build_tonal_diamond(limit_max)
 
@@ -519,4 +525,7 @@ def main():
 
 
 if __name__ == '__main__':
+    # "| head" closes the pipe early: stop quietly, as cat or grep would, with no BrokenPipeError
+    import signal
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
     sys.exit(main())
