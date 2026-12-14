@@ -27568,4 +27568,23 @@ ___________________-
                   Average score: 50.5, max score: 104.0, max chord: 21
                   Out of tolerance: 4 chords bent, 7.6 cents past tolerance in total, worst 6.7 (tuner score with 1000 per bent interval: average 168.5, max 5063.0 at chord 27)
       These were the results after spring modified the straw-man results. What about before the results? Run this in the pod:
-            python select_best_and_render.py --numpy_dir_root Archive/placed --chorale_list bwv{330..341} --suffix="-opt.npy" --sort_by best --copy_npy_to Archive/straw-man/best-tunings
+            python select_best_and_render.py --numpy_dir_root Archive/straw-man --chorale_list bwv{330..341} --suffix="-opt.npy" --sort_by best --copy_npy_to Archive/straw-man/best-tunings
+
+      I then copied those results to fs1 repo. 
+
+      Now run the WreckingCrew.py against the best of the straw-man tunings.
+            python WreckingCrew.py --chorale_list bwv330 --mod_letter g --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 2 --ap 3 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 95
+            python WreckingCrew.py --chorale_list bwv331 --mod_letter g --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 3 --ap 2 --articulate_gain 0.1,0.5 --rondo_section_a 0 40 --rondo_insert_a_after 79 119
+            python WreckingCrew.py --chorale_list bwv332 --mod_letter g --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 1 --ap 3 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 95
+            python WreckingCrew.py --chorale_list bwv333 --mod_letter g --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 4 --ap 1 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 95 --rondo_section_b 64 96 --rondo_insert_b_after 127
+            python WreckingCrew.py --chorale_list bwv334 --mod_letter g --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 3 --ap 2 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 95 127
+            python WreckingCrew.py --chorale_list bwv335 --mod_letter g --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 0 --ap 3 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 95
+            python WreckingCrew.py --chorale_list bwv336 --mod_letter g --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 1 --ap 4 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 95
+            python WreckingCrew.py --chorale_list bwv337 --mod_letter g --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 5 --ap 1 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 127 --rondo_section_b 64 96 --rondo_insert_b_after 159
+            python WreckingCrew.py --chorale_list bwv338 --mod_letter g --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 3 --ap 2 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 95 --rondo_section_b 64 96 --rondo_insert_b_after 127
+            python WreckingCrew.py --chorale_list bwv339 --mod_letter g --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 2 --ap 3 --articulate_gain 0.1,0.5 --rondo_section_a 0 36 --rondo_insert_a_after 75 115 155
+            python WreckingCrew.py --chorale_list bwv340 --mod_letter g --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 1 --ap 4 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 95 191 --rondo_section_b 128 160 --rondo_insert_b_after 223
+            python WreckingCrew.py --chorale_list bwv341 --mod_letter g --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 4 --ap 1 --articulate_gain 0.1,0.5 --rondo_section_a 0 44 --rondo_insert_a_after 91 --rondo_section_b 44 92 --rondo_insert_b_after 111
+
+      Then render the ensemble version:
+            for c in bwv{330..341}; do python WreckingCrew_v2.py --chorale $c --numpy_dir Archive/straw-man/best-tunings --letter h --ensemble ensembles/bwv262-octet.yaml; done
