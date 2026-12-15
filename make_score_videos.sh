@@ -12,7 +12,10 @@
 # name when the newest is not the one you mean; it takes a basename in
 # Uploads, a repo-relative path (Uploads/b434a_....mp3) or a full path on the
 # PVC, and suits a single chorale at a time.  TUNINGS picks the directory of
-# tunings (default Archive/placed/best-tunings).
+# tunings (default Archive/placed/best-tunings).  TEMPO gives the tempo when
+# the mp3's name does not; TOLERANCE and LIMIT_MAX go to chord_report.py for
+# a tuning whose path encodes none, such as a spring tuning:
+#   TUNINGS=Archive/spring/d19h64 MP3=Uploads/b342s_d01_18_t060.mp3 TOLERANCE=3 ./make_score_videos.sh bwv342
 #
 # For each chorale it finds the newest --short_repeats rendering on the PVC
 # (Uploads/b<NNN>a_*.mp3, NNN the BWV number),
@@ -67,25 +70,34 @@ for chorale in "$@"; do
     # token when the name was reordered (9/24/26), and a bare _t<n> is ambiguous — _t3 is
     # the TOLERANCE — so anchor on the tail: optional _ap<n>, then _lm<n>_r<ratio>.
     tempo=$(sed -n 's/.*_t\([0-9]\{3\}\)_\(ap[0-9]\{1,\}_\)\{0,1\}lm[0-9]\{1,\}_r[0-9.]\{1,\}\.mp3$/\1/p' <<<"$base")
+    # A spring tuning's rendering has no such tail (b342s_d01_18_t060.mp3): take the last
+    # three-digit _t<nnn>, which a one- or two-digit tolerance cannot be.  TEMPO overrides both.
+    [ -n "$tempo" ] || tempo=$(grep -o '_t[0-9]\{3\}\(_\|\.mp3$\)' <<<"$base" | tail -1 | sed 's/^_t\([0-9]*\).*/\1/')
+    tempo=${TEMPO:-$tempo}
     tempo=$((10#${tempo:-0}))
     if [ "$tempo" -le 0 ]; then
         echo "$chorale: no tempo in $base" >&2; fail=1; continue
     fi
 
-    tuning=$(ls "$TUNINGS/${chorale}_"*-opt.npy 2>/dev/null | head -1)
+    # bwv342_t3_r1.375_lm17-opt.npy in a best-tunings directory, bwv342-opt.npy in a cell's or spring's.
+    tuning=$(ls "$TUNINGS/${chorale}_"*-opt.npy "$TUNINGS/${chorale}-opt.npy" 2>/dev/null | head -1)
     if [ -z "$tuning" ]; then
         echo "$chorale: no tuning in $TUNINGS" >&2; fail=1; continue
     fi
 
     [ -f "$WORK/$base" ] || run scp -q "$POD:$mp3" "$WORK/$base"
     report=$WORK/chord_report_${chorale}.txt
+    # Only read by chord_report when the tuning's path encodes none (a spring tuning's does not).
+    report_args=()
+    [ -z "${TOLERANCE:-}" ] || report_args+=(--tolerance "$TOLERANCE")
+    [ -z "${LIMIT_MAX:-}" ] || report_args+=(--limit_max "$LIMIT_MAX")
     echo "== $chorale  tempo $tempo  $(basename "$tuning")"
     if [ "$DRY_RUN" = 1 ]; then
-        echo "+ $PY chord_report.py --input_numpy_file $tuning > $report"
+        echo "+ $PY chord_report.py --input_numpy_file $tuning ${report_args[*]} > $report"
     else
         # chord_report warns on stdout if the tuning does not play the score;
         # surface that rather than burying it in the report file.
-        $PY chord_report.py --input_numpy_file "$tuning" > "$report" 2>"$report.err" \
+        $PY chord_report.py --input_numpy_file "$tuning" "${report_args[@]}" > "$report" 2>"$report.err" \
             || { tail -3 "$report.err" >&2; echo "$chorale: chord_report failed" >&2; fail=1; continue; }
         grep -m1 '^WARNING' "$report" && { echo "$chorale: stale tuning — skipping" >&2; fail=1; continue; }
     fi
