@@ -283,6 +283,7 @@ class MalletPlayer:
     HEAD_R = 0.021
     LIFT = 0.07                                               # hover height above the bars
 
+    FAST, HURRY = 0.22, 1.0                                   # a mallet struck this lately (s) costs this much (m of travel)
     ORDER2 = [("L", 0), ("R", 0)]                             # one mallet per hand (cp.MALLETS_PER_HAND)
     GAP2 = 0.08                                               # one per hand: the hands keep apart
 
@@ -300,6 +301,7 @@ class MalletPlayer:
         self.bar_z = sum(p.z for p in self.pts.values()) / len(self.pts)
         pos = {k: Vector(p) for k, p in self.rest.items()}
         self.ev = {k: [] for k in self.ORDER}                   # mallet -> [(t, point, strike)]
+        struck = {k: -9.0 for k in self.ORDER}                  # mallet -> when it last struck
         i = 0
         while i < len(notes):                                  # a chord = notes starting within 30 ms
             chord = [notes[i]]
@@ -316,7 +318,11 @@ class MalletPlayer:
                 for j, p in zip(c, tp):
                     x[j] = p.x
                 over = max(0.0, x[0] - x[1] - self.SPAN) + max(0.0, x[2] - x[3] - self.SPAN) if n_m == 4 else 0.0
-                return sum(abs(pos[self.ORDER[j]].x - p.x) for j, p in zip(c, tp)) + 10.0 * over
+                # hands alternate in fast notes: a mallet that struck less than FAST ago is the last choice, so
+                # each has time to lift and every note gets a stroke that can be seen (2026-12-15: the nearest
+                # mallet took several sixteenths running, with under a frame to lift between them)
+                hurry = sum(1.0 for j in c if t0 - struck[self.ORDER[j]] < self.FAST)
+                return sum(abs(pos[self.ORDER[j]].x - p.x) for j, p in zip(c, tp)) + 10.0 * over + self.HURRY * hurry
             best = min(itertools.combinations(range(n_m), len(tp)), key=cost)
             fixed, fmid = {}, {}
             lvl = {fold(n["midi"], lo, hi): n["lvl"] for n in chord}
@@ -339,6 +345,7 @@ class MalletPlayer:
             for j, k in enumerate(self.ORDER):
                 if j in fixed:
                     self.ev[k].append((t0, fixed[j], True, fmid[j], lvl.get(fmid[j], 1.0))); pos[k] = fixed[j]
+                    struck[k] = t0
                 elif abs(x[j] - pos[k].x) > 1e-4:
                     carried = Vector((x[j], pos[k].y, pos[k].z))
                     self.ev[k].append((t0, carried, False, None, 0.0)); pos[k] = carried
@@ -391,6 +398,8 @@ class MalletPlayer:
         prev, nxt = self._neighbours(k, t)
         sm = lambda v: (lambda c: c * c * (3 - 2 * c))(max(0.0, min(1.0, v)))
         th = self.TH_HOVER
+        if prev and not prev[2]:                              # carried aside since its last stroke: the stroke before
+            prev = next((e for e in reversed(self.ev[k]) if e[2] and e[0] <= t), None)     # is what it rebounds from
         if prev and prev[2]:                                  # on the bar, then the rebound, settling to a hover
             a = t - prev[0] - self.T_CONTACT
             if a < 0:
@@ -1247,40 +1256,145 @@ class GuitarPlayer:
         nod = math.radians(2.5) * max(0.0, math.cos(2 * math.pi * beat)) ** 3
         return (roll * e, nod * e)
 
+    # The fretting hand, planned over the whole part (2026-12-15, at the user's request). Every note is
+    # STOPPED: it goes on the highest string that can stop it (the lowest fret that plays it; a note that
+    # is an open string's own pitch goes at the 4th or 5th fret of the string below), so the hand stays
+    # low on the neck. The hand sits in a POSITION - the fret under the index finger - with a finger over
+    # each of four frets, and the finger over the note's fret presses its string (the little finger also
+    # stretches one fret further); the hand moves along the neck only when a note lies outside that reach. A chord has a finger on each of its strings.
+    # Only the lowest string's own open pitch has no stop, and notes below it are fingered an octave up.
+    KEY = "Baritone Flying V"
+    FRETS = 22
+    REACH = 4                         # frets above the index finger the little finger reaches (a stretch of one)
+    HOVER = 0.005                     # a finger waiting over its fret: this far off the string (m)
+    WAIT_STRING = 3.5                 # the highest string a waiting finger hovers over (5 = the top string)
+    MOVE, LAND = 0.16, 0.03           # a finger sets off this long before its note and is down this long before it (s)
+
+    def _place(self, midi, used=()):
+        """(string, fret) for a note: the highest free string that stops it; (0, 0) = the lowest string, open."""
+        opens = OPEN[self.KEY]
+        while midi < opens[0]:
+            midi += 12
+        while midi > opens[-1] + self.FRETS:
+            midi -= 12
+        for s in range(len(opens) - 1, -1, -1):
+            k = midi - opens[s]
+            if 1 <= k <= self.FRETS and s not in used:
+                return s, k
+        return (0, 0) if midi == opens[0] and 0 not in used else None
+
+    def _plan(self):
+        """self.groups: one per onset (notes starting together), each a dict with the hand's position P,
+        the string the waiting fingers hover over, and press = {finger: (string, fret, note)}."""
+        groups = []
+        for n in sorted(self.notes, key=lambda n: (n["t0"], -n["midi"])):
+            if groups and n["t0"] - groups[-1]["t0"] < 0.03:
+                groups[-1]["notes"].append(n)
+            else:
+                groups.append(dict(t0=n["t0"], notes=[n]))
+        P, ref = 1, 3
+        for g in groups:
+            placed, used, seen = [], set(), set()
+            for n in g["notes"]:                               # highest note first: it gets its own best string
+                if n["midi"] in seen:
+                    continue
+                seen.add(n["midi"])
+                sk_ = self._place(n["midi"], used)
+                if sk_ is not None:
+                    used.add(sk_[0]); placed.append((sk_[0], sk_[1], n))
+            stopped = [x for x in placed if x[1] > 0]
+            if stopped:
+                lo, hi = min(x[1] for x in stopped), max(x[1] for x in stopped)
+                reach = self.REACH if len(stopped) == 1 else 3    # the stretch is for a single note, not a chord
+                P = max(max(1, hi - reach), min(lo, P))        # stay put while the frets are within the hand
+            press = {}
+            for s, k, n in sorted(stopped, key=lambda x: (x[1], -x[0])):
+                want = max(0, min(3, k - P))
+                f = next((c for c in [want] + list(range(want + 1, 4)) + list(range(want - 1, -1, -1)) if c not in press), None)
+                if f is not None:
+                    press[f] = (s, k, n)
+            if press:
+                ref = sum(v[0] for v in press.values()) / len(press)
+            g.update(P=P, ref=ref, press=press, open=[x for x in placed if x[1] == 0],
+                     t1=max(n["t1"] for n in g["notes"]))
+        self.groups = groups
+        self.gstarts = [g["t0"] for g in groups]
+        self.where = {id(n): (s, k) for g in groups for s, k, n in list(g["press"].values()) + g["open"]}
+
+    def _fingers(self, g, t=None):
+        """[(fret, string, lift)] for index..little finger in group g: pressing fingers on their notes (let
+        go once the note has ended, when t is given), the others waiting over their own frets."""
+        out = []
+        for f in range(4):
+            if f in g["press"]:
+                s, k, n = g["press"][f]
+                up = 0.0 if t is None or t < n["t1"] else self.HOVER * 0.5 * min(1.0, (t - n["t1"]) / 0.10)
+                out.append((float(k), float(s), up))
+            else:
+                near = min(g["press"], key=lambda c: abs(c - f)) if g["press"] else None
+                s = g["press"][near][0] if near is not None else g["ref"]
+                # over the board, not out at its treble edge: a finger waiting beside one on the top string
+                # hovers over the third and fourth strings (off the edge it read as a hand beside the neck)
+                # ... and a fret apiece away from the pressing finger, so the hand closes up behind a stretch
+                k = g["press"][near][1] + (f - near) if near is not None else g["P"] + f
+                out.append((float(max(1, k)), min(float(s), self.WAIT_STRING), self.HOVER))
+        return out
+
     def state(self, t):
         st = {"sway": self.groove(t)}
-        cur = sounding(self.notes, t)
-        if cur:
-            n = max(cur, key=lambda n: n["midi"])
-            opens = OPEN["Baritone Flying V"]
-            s = string_for(opens, n["midi"])                 # highest string, lowest fret
-            fret = max(0, min(22, n["midi"] - opens[s]))
-            if fret == 0:                                     # open string: fingers hover
-                st["lifts"] = [0.012] * 4
-                st["stops"] = [(5, s), (6, s), (7, s), (8, s)]
-            else:
-                st["stops"] = [(max(1, fret + i), min(5, s + (1 if i >= 2 else 0))) for i in range(4)]
-                st["lifts"] = [0.0] + [0.010] * 3
-        prev = last_onset(self.notes, t)
-        if prev is not None:
-            k = self.notes.index(prev)
-            u = min(1.0, (t - prev["t0"]) / 0.09)
-            a, b = (0.012, -0.012) if k % 2 == 0 else (-0.012, 0.012)
+        if not hasattr(self, "groups"):
+            self._plan()
+        if not self.groups:
+            return st
+        i = bisect.bisect_right(self.gstarts, t) - 1
+        if i < 0:                                              # before the first note: waiting over it
+            cur = [(k, min(s, self.WAIT_STRING), self.HOVER) for k, s, _l in self._fingers(self.groups[0])]
+            nxt, i_next = self._fingers(self.groups[0]), 0
+        else:
+            cur = self._fingers(self.groups[i], t)
+            i_next = i + 1
+            nxt = self._fingers(self.groups[i_next]) if i_next < len(self.groups) else None
+        if nxt is not None:                                    # on the way to the next note, down just before it
+            tn = self.gstarts[i_next]
+            a = max(self.gstarts[i] + 0.02 if i >= 0 else -1e9, tn - self.MOVE)
+            b = max(a + 1e-3, tn - self.LAND)
+            w = max(0.0, min(1.0, (t - a) / (b - a))); w = w * w * (3 - 2 * w)
+            if w > 0.0:
+                mixed = []
+                for (k0, s0, l0), (k1, s1, l1) in zip(cur, nxt):
+                    moves = abs(k0 - k1) > 1e-6 or abs(s0 - s1) > 1e-6
+                    hop = self.HOVER * math.sin(math.pi * w) if moves else 0.0     # lifted while it travels
+                    mixed.append((k0 + (k1 - k0) * w, s0 + (s1 - s0) * w, l0 + (l1 - l0) * w + hop))
+                cur = mixed
+        st["stops"] = [(k, s) for k, s, _l in cur]
+        st["lifts"] = [l for _k, _s, l in cur]
+        if i >= 0:
+            g = self.groups[i]
+            u = min(1.0, (t - g["t0"]) / 0.09)
+            a, b = (0.012, -0.012) if i % 2 == 0 else (-0.012, 0.012)
             st["pick_dy"] = a + (b - a) * u
-            # the picked string rings from its fret to the saddle, dying away (quickly once released)
-            opens = OPEN["Baritone Flying V"]
-            s = string_for(opens, prev["midi"]); fret = max(0, min(22, prev["midi"] - opens[s]))
-            age = t - prev["t0"]
-            amp = STRING_AMP["Baritone Flying V"] * (0.4 + 0.6 * prev["lvl"]) * math.exp(-age / 0.9)
-            if t > prev["t1"]:
-                amp *= math.exp(-(t - prev["t1"]) / 0.12)
-            held = t < prev["t1"]
-            # Only the length from the stop to the saddle vibrates - also while the note dies away after the
+            # Each picked string rings from its fret to the saddle, dying away (quickly once released): the
+            # notes of this onset, and earlier ones still sounding on strings this onset does not use. Only
+            # the length from the stop to the saddle vibrates - also while the note dies away after the
             # finger lets go (the stop stays the end of the vibrating length, just no longer held down).
-            d = stop_distance(0.686, fret) if fret > 0 else 0.0
-            if amp > 1e-5 or (held and d > 0):
-                st["strings"] = {s: {"d": d, "press": held,
-                                     "disp": string_disp("Baritone Flying V", s, amp, t) if amp > 1e-5 else 0.0}}
+            strings = {}
+            for j in range(i, max(-1, i - 6), -1):
+                for n in self.groups[j]["notes"]:
+                    if id(n) not in self.where:
+                        continue
+                    s, k = self.where[id(n)]
+                    if s in strings or (j < i and t >= n["t1"]):
+                        continue
+                    amp = STRING_AMP[self.KEY] * (0.4 + 0.6 * n["lvl"]) * math.exp(-(t - n["t0"]) / 0.9)
+                    if t > n["t1"]:
+                        amp *= math.exp(-(t - n["t1"]) / 0.12)
+                    held = j == i and t < n["t1"] and any(v[2] is n for v in g["press"].values())
+                    d = stop_distance(0.686, k) if k > 0 else 0.0
+                    if amp > 1e-5 or (held and d > 0):
+                        strings[s] = {"d": d, "press": held,
+                                      "disp": string_disp(self.KEY, s, amp, t) if amp > 1e-5 else 0.0}
+            if strings:
+                st["strings"] = strings
         return st
 
 

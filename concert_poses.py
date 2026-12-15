@@ -779,6 +779,9 @@ _V_XN = _V_SCALE * (1 - 2 ** (-16 / 12)); _V_XS = _V_XN - _V_SCALE
 _vfx = lambda n: _V_XN - _V_SCALE * (1 - 2 ** (-n / 12))
 
 
+FRET_BACK = 0.006          # the middle of a stopping fingertip, this far behind its fret bar (m)
+
+
 def guitar_string_point(x, i):
     t = (_V_XN - x) / (_V_XN - _V_XS)
     yn = 0.018 - 0.0072 * i; ys = 0.026 - 0.0104 * i
@@ -794,20 +797,37 @@ def hands_guitar(state=None):
     mw, M = _M(key)
     Zg = (mw.to_3x3() @ Vector((0, 0, 1))).normalized()
     p, f, l, up = frame(key)
-    stops = st.get("stops", [(5, 0), (6, 3), (7, 1), (7, 2)])        # (fret, string) for index..pinky; fret 0 = lifted
-    lifts = st.get("lifts", [0.0] * 4)
-    tips = []
+    # (fret, string) for index..little finger; frets and strings may be fractions while a finger travels.
+    # lift 0 = the pad holding the string down onto the fret
+    stops = st.get("stops", [(2, 3), (3, 3), (4, 3), (5, 3)])
+    lifts = st.get("lifts", [0.006] * 4)
+    tl = []
     for (n, s), lift in zip(stops, lifts):
         n = max(n, 1)
-        x = _vfx(n) + 0.25 * (_vfx(n - 1) - _vfx(n))
-        pressed = press_depth(key, _vfx(n), s) if lift == 0 else 0.0     # string held down onto the fret
-        tips.append(mw @ guitar_string_point(x, s) + Zg * (0.0052 + lift - pressed))      # pad pressing the string (0.0078 left 1.6-1.9 mm of air)
+        # right behind the fret bar, the pad's edge all but touching it: where a string takes the least
+        # pressure to stop (2026-12-15; it was a quarter of the way back toward the fret before)
+        x = _vfx(n) + min(FRET_BACK, 0.25 * (_vfx(n - 1) - _vfx(n)))
+        pressed = press_depth(key, _vfx(n), int(round(s))) if lift < 1e-6 else 0.0     # string held down onto the fret
+        tl.append(guitar_string_point(x, s) + Vector((0, 0, 0.0052 + lift - pressed)))   # pad pressing the string (0.0078 left 1.6-1.9 mm of air)
+    tips = [mw @ t for t in tl]
     set_live_strings(key, st.get("strings", {}))
-    ref = max(1, stops[1][0])
-    # knuckles along the treble edge of the fretboard, just above its face, so the fingers arch over the
-    # strings and come down on their tips (they were 2.3 cm beyond the edge and below the face: a finger
-    # reaching the low strings lay flat across the neck)
-    lh = dict(kc=M((_vfx(ref), -0.038, 0.016)), tips=tips, thumb=M((_vfx(ref) + 0.01, 0.012, -0.026)))
+    # The hand comes up from under the treble edge: its knuckles lie 4 cm to the treble side of the strings
+    # being stopped and 2 cm in front of them, one level with each finger's fret (as far as a hand spreads),
+    # so each finger arches over the strings and comes down on its tip. The hand therefore drops below the
+    # neck for the high strings and comes round over the edge for the low ones. (2026-12-15: the knuckles
+    # were fixed at the treble edge, 2 cm from the first string - no room for a finger to arch, so the
+    # fingers stood off the neck beside it.) The wrist is under the neck, the thumb behind it.
+    ky = sum(t.y for t in tl) / 4 - 0.040
+    kz = sum(t.z for t in tl) / 4 + 0.020
+    xs = [t.x for t in tl]; kx = sum(xs) / 4
+    span = xs[0] - xs[3]
+    kgap = max(3 * KNUCKLE_GAP[0], min(3 * KNUCKLE_GAP[1], span)) / span if span > 1e-6 else 0.0
+    knuckles = [Vector((kx + (x - kx) * kgap if kgap else kx + (1.5 - i) * KNUCKLE_GAP[0], ky, kz)) for i, x in enumerate(xs)]
+    R3 = mw.to_3x3()
+    lh = dict(kc=M((kx, ky, kz)), knuckles=[mw @ k for k in knuckles], tips=tips,
+              wrist=M((kx + 0.012, ky - 0.030, kz - 0.078)),
+              thumb=M((kx + 0.012, min(0.010, ky + 0.055), -0.026)),
+              palm=(R3 @ Vector((0, 1.0, -0.30))).normalized())
     dz = st.get("pick_dy", 0.0)                                         # strumming: pick travels across the strings (local y)
     # Right hand as one connected chain lined up on the pick: the forearm comes in over the upper
     # wing (where the arm rests and keeps the V from tipping forward), the wrist floats 6 cm over
