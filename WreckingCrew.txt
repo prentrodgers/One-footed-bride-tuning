@@ -27605,6 +27605,10 @@ ___________________-
       The ensemble version: b333h_t3_d00_45_t060_lm19_r1.50.mp3
             scp Uploads/b333h_t3_d00_45_t060_lm19_r1.50.mp3 one-footed-bride-pod:Repos/One-footed-bride-tuning/Uploads/b333h_t3_d00_45_t060_lm19_r1.50.mp3
             TUNINGS=Archive/straw-man/best-tunings MP3=Uploads/b333h_t3_d00_45_t060_lm19_r1.50.mp3 ./make_score_videos.sh bwv333
+      I'd prefer a slower version. All you need to do is create an ensemble version with a slower tempo. 
+            python WreckingCrew_v2.py --chorale bwv333 --numpy_dir Archive/straw-man/best-tunings --letter i --ensemble ensembles/bwv262-octet.yaml --tempo 45
+            scp Uploads/b333i_t3_d00_58_t045_lm19_r1.50.mp3 one-footed-bride-pod:Repos/One-footed-bride-tuning/Uploads/b333i_t3_d00_58_t045_lm19_r1.50.mp3
+            TUNINGS=Archive/straw-man/best-tunings MP3=Uploads/b333i_t3_d00_58_t045_lm19_r1.50.mp3 ./make_score_videos.sh bwv333
 
       The full chorale prelude version: 
       stem: b333g_df4_t3_d06_31_t106_ap1_lm19_r1.50

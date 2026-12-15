@@ -91,3 +91,7 @@ Alcorcon_Orchestra.blend
 Orchestra_People.blend
 Alcorcon_Brandenburg.blend
 Brandenburg_People.blend
+# select_best_and_render.py output, regenerated at will
+select_best.txt
+select_score.txt
+select_p90.txt
