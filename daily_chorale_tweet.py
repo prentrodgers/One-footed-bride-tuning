@@ -580,6 +580,24 @@ GOLDBERG_CANONS = {
 }
 
 
+# Keys of the Well-Tempered Clavier, in order; both books use the same 24.
+WTC_KEYS = [
+    "C major", "C minor", "C-sharp major", "C-sharp minor",
+    "D major", "D minor", "E-flat major", "E-flat minor",
+    "E major", "E minor", "F major", "F minor",
+    "F-sharp major", "F-sharp minor", "G major", "G minor",
+    "A-flat major", "G-sharp minor", "A major", "A minor",
+    "B-flat major", "B-flat minor", "B major", "B minor",
+]
+
+
+def work_title(bwv):
+    """The Well-Tempered Clavier is BWV 846-869 (Book I) and 870-893 (Book II)."""
+    if 846 <= int(bwv) <= 893:
+        return f"The Well-Tempered Clavier, Book {'I' if int(bwv) < 870 else 'II'}"
+    return WORK_TITLES.get(bwv, "Bach")
+
+
 def temperament_label(tag):
     """'vrwt' by name; a spring tag d<N>h<H> as what it does."""
     m = re.fullmatch(r"d(\d+)h(\d+)", tag)
@@ -591,7 +609,18 @@ def temperament_label(tag):
 
 def movement_title(bwv, token):
     """'aa' is the Aria, 'qa' the Quodlibet (Variation 30), NN+letter a
-    variation; Variation 16, the Ouverture, is two files, 16a and 16b."""
+    variation; Variation 16, the Ouverture, is two files, 16a and 16b.
+
+    In the Well-Tempered Clavier b846pa is a prelude and b846fa its fugue; the
+    last letter is the take.  Mirrors wtcMovement() in file-service."""
+    n = int(bwv)
+    m = re.fullmatch(r"([pf])[a-z]?", token)
+    if m and 846 <= n <= 893:
+        i = (n - 846) % 24
+        fugue = m.group(1) == "f"
+        # No. 8 is notated in D-sharp minor, except the Book I prelude.
+        key = "D-sharp minor" if i == 7 and (fugue or n >= 870) else WTC_KEYS[i]
+        return f"{'Fugue' if fugue else 'Prelude'} No. {i + 1} in {key}"
     if bwv == "988":
         if token == "aa":
             return "Aria"
@@ -644,7 +673,7 @@ def parse_filename(fname, url):
             return None, f"{fname}\n{url}"
         bwv, token, temperament, dur_m, dur_s, tempo = w.groups()
         desc = (
-            f"Bach BWV {bwv} – {WORK_TITLES.get(bwv, 'Bach')}, {movement_title(bwv, token)}\n"
+            f"Bach BWV {bwv} – {work_title(bwv)}, {movement_title(bwv, token)}\n"
             f"{temperament_label(temperament)}.\n"
             f"{int(dur_m)}:{dur_s} at {int(tempo)} BPM.\n"
             f"Rendered by Prent Rodgers, with the help of Claude Code Opus 5.\n"
