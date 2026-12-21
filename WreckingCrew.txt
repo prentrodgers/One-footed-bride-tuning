@@ -27490,7 +27490,7 @@ __________________
 
             scp one-footed-bride-pod:Repos/One-footed-bride-tuning/b1047r_recital_v2.mp4 .
             scp one-footed-bride-pod:Repos/One-footed-bride-tuning/Uploads/b1047r_recital.mp3 .
-
+      Uploaded to Youtube on 12/15/26: https://youtu.be/62-SgNfvQE4
 ___________________-
 12/14/26 Now run the spicier tunings.
             for n in bwv{330..341} ; do python chord_report.py --chorale $n --input_numpy_file Archive/placed/best-tunings --tolerance 1 --limit_max 17 | head -n 6 ; done
@@ -27610,6 +27610,8 @@ ___________________-
             scp Uploads/b333i_t3_d00_58_t045_lm19_r1.50.mp3 one-footed-bride-pod:Repos/One-footed-bride-tuning/Uploads/b333i_t3_d00_58_t045_lm19_r1.50.mp3
             TUNINGS=Archive/straw-man/best-tunings MP3=Uploads/b333i_t3_d00_58_t045_lm19_r1.50.mp3 ./make_score_videos.sh bwv333
 
+      Score Link: https://youtu.be/_jxn-O4I-64
+
       To see the chord report in the console:
             python chord_report.py --chorale bwv333 --input_numpy_file Archive/straw-man/best-tunings 
                   ________________________________________
@@ -27679,7 +27681,7 @@ ___________________-
       The algorithm uses Simulated Annealing to find a workable set of tunings for every chord, then a process called Viterbi Optimization is used to choose the best chord tuning that minimizes gaps between the same pitch class of adjacent chords. I repeat the process until it stops finding new results. It's a probabalistic process that though millions of attempts eventually finds a deterministic answer. It takes about an hour to tune 12 chorales on around 100 x86 cores in my kuberay cluster.
       
       The audio is created with Csound from samples in the McGill University Master Sample set and some of my own.  The video is created with Blender, controlled by python code. I lean heavily on Claude Code Opus and Fable to build the whole process from tuning to audio to video. 
-      Link: 
+      Link: https://youtu.be/jRMWdunlVhg
 
 ____________
 12/15/26 What's next for the video - long term thinking here is encouraged.
@@ -27694,3 +27696,374 @@ ____________
       Hurdy-gurdy type rotating discs for the sustained notes on the stringed instruments
       All instruments and actuators as transparent as possible. Plexiglass instruments so you can see though.
       Interlocking gears connecting all the actuators on each instrument. The actuators pluck the finger pianos and guitars, hammers to strike the marimba, piano and vibraphone, rotating discs to play sustained notes on strings, valves that open wind streams to organ pipes for woodwinds and brass instruments.
+
+      First render 338:
+      Set up a video of bwv338 using this example:
+      
+      Start by creating ensemble version at a slower tempo.
+            python WreckingCrew_v2.py --chorale bwv338 --numpy_dir Archive/straw-man/best-tunings --letter i --ensemble ensembles/bwv262-octet.yaml --tempo 45
+      Copy the mp3 of the ensemble version to the PVC where the video will be made.
+            scp Uploads/b338i_t3_d00_58_t045_lm17_r1.50.mp3 one-footed-bride-pod:Repos/One-footed-bride-tuning/Uploads/b333i_t3_d00_58_t045_lm19_r1.50.mp3
+            TUNINGS=Archive/straw-man/best-tunings MP3=Uploads/b333i_t3_d00_58_t045_lm19_r1.50.mp3 ./make_score_videos.sh bwv338
+      It's automatically copied back to the host.
+            The score video link: https://youtu.be/IvtrVqBWfHM
+
+
+      To see the chord report in the console:
+            python chord_report.py --chorale bwv333 --input_numpy_file Archive/straw-man/best-tunings 
+                  ________________________________________
+                  bwv338  bwv338_t3_r1.500_lm17-opt.npy
+                  /home/prent/Repos/One-footed-bride-tuning/Archive/straw-man/best-tunings
+                  tolerance: 3, limit_max: 17, tonal diamond: (66, 3), chords: 160
+                  Average score: 57.1, max score: 110.0, max chord: 47
+                  Out of tolerance: none
+                  Key: A♮ minor
+      Most challenging chords:
+                  22:  708  372  870   56 G♮ E♮ A♮ C♯     98.0
+                  # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
+                  1 G♮ E♮   336 17/14 *    2 G♮ A♮   162 11/10 *    3 G♮ C♯   548  11/8 * 
+                  4 E♮ A♮   498  4/3       5 E♮ C♯   316  6/5       6 A♮ C♯   386  5/4        
+                  42:  791  405 1151  405 G♯ E♮ C♮ E♮     93.0
+                  # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
+                  1 G♯ E♮   386  5/4       2 G♯ C♮   360 16/13 *    3 G♯ E♮   386  5/4    
+                  4 E♮ C♮   454 13/10 *    5 E♮ E♮     0  1/1       6 C♮ E♮   454 13/10 *    
+                  47:  903  752  201 1085 A♮ G♯ D♮ B♮     110.0
+                  # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
+                  1 A♮ G♯   151 12/11 *    2 A♮ D♮   498  4/3       3 A♮ B♮   182  10/9   
+                  4 G♯ D♮   551  11/8 *    5 G♯ B♮   333 17/14 *    6 D♮ B♮   316  6/5     
+                  84:  929  431   45  596 A♮ E♮ C♮ F♯     98.0
+                  # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
+                  1 A♮ E♮   498  4/3       2 A♮ C♮   316  6/5       3 A♮ F♯   333 17/14 * 
+                  4 E♮ C♮   386  5/4       5 E♮ F♯   165 11/10 *    6 C♮ F♯   551  11/8 *  
+                  88: 1070  217 1070  754 B♮ D♮ B♮ G♯     88.0
+                  # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
+                  1 B♮ D♮   347  11/9 *    2 B♮ B♮     0  1/1       3 B♮ G♯   316  6/5    
+                  4 D♮ B♮   347  11/9 *    5 D♮ G♯   537 15/11 *    6 B♮ G♯   316  6/5   
+                  89: 1070  217  919  754 B♮ D♮ A♮ G♯     108.0
+                  # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
+                  1 B♮ D♮   347  11/9 *    2 B♮ A♮   151 12/11 *    3 B♮ G♯   316  6/5    
+                  4 D♮ A♮   498  4/3       5 D♮ G♯   537 15/11 *    6 A♮ G♯   165 11/10 * 
+                  102: 1070  866 1070  305        B♮ A♮ B♮ D♯     97.0
+                  # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
+                  1 B♮ A♮   204  9/8       2 B♮ B♮     0  1/1       3 B♮ D♯   435  9/7    
+                  4 A♮ B♮   204  9/8       5 A♮ D♯   561 18/13 *    6 B♮ D♯   435  9/7  
+                  101: 1070  723 1070  305        B♮ G♮ B♮ D♯     97.0
+                  # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
+                  1 B♮ G♮   347  11/9 *    2 B♮ B♮     0  1/1       3 B♮ D♯   435  9/7    
+                  4 G♮ B♮   347  11/9 *    5 G♮ D♯   418 14/11 *    6 B♮ D♯   435  9/7   
+                  104: 1070  866  368  217        B♮ A♮ E♮ D♮     93.0
+                  # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
+                  1 B♮ A♮   204  9/8       2 B♮ E♮   498  4/3       3 B♮ D♮   347  11/9 * 
+                  4 A♮ E♮   498  4/3       5 A♮ D♮   551  11/8 *    6 E♮ D♮   151 12/11 * 
+                  106: 1070  754  368  217        B♮ G♯ E♮ D♮     96.0
+                  # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
+                  1 B♮ G♯   316  6/5       2 B♮ E♮   498  4/3       3 B♮ D♮   347  11/9 * 
+                  4 G♯ E♮   386  5/4       5 G♯ D♮   537 15/11 *    6 E♮ D♮   151 12/11 * 
+                  143:   38  784  923  923        C♮ G♯ A♮ A♮     95.0
+                  # Fr/To Cents Ratio     # Fr/To Cents Ratio     # Fr/To Cents Ratio
+                  1 C♮ G♯   454 13/10 *    2 C♮ A♮   315  6/5       3 C♮ A♮   315  6/5    
+                  4 G♯ A♮   139 13/12 *    5 G♯ A♮   139 13/12 *    6 A♮ A♮     0  1/1         
+
+      Then use the full chorale prelude version to create the video.
+      stem: b338g_df3_t3_d02_23_t077_ap2_lm17_r1.50
+            
+      Pipeline to make the normal video with the new formal stage:
+            scp Uploads/b338g_df3_t3_d02_23_t077_ap2_lm17_r1.50.* one-footed-bride-pod:Repos/One-footed-bride-tuning/Uploads/
+                  b338g_df3_t3_d02_23_t077_ap2_lm17_r1.50.mp3     
+                  b338g_df3_t3_d02_23_t077_ap2_lm17_r1.50.npy   
+      Copy the latest version of Alcorcon_Orchestra.blend to the pod PVC if needed (not needed since the last change was 11/30/26)
+            scp Alcorcon_Orchestra.blend one-footed-bride-pod:Repos/One-footed-bride-tuning/
+      Find the size of the audio file:
+            ffprobe -v error -show_entries format=duration -of csv=p=0 Uploads/b338g_df3_t3_d02_23_t077_ap2_lm17_r1.50.mp3
+                  137.6
+      Stop any already started renders:
+            ./render_farm.sh --stop
+      Here is the correct command line:
+            SHARE=1 PER_CARD="2 fs5=1 fs6=1" ARC_MAX="fs5=2000 fs6=2000" SCRIPT=concert_stage.py BLEND=Alcorcon_Orchestra.blend ./render_farm.sh --npy Uploads/b338g_df3_t3_d02_23_t077_ap2_lm17_r1.50.npy --tempo 77 --duration 137.6 --out frames_b338_orchestra_v1 --engine cycles --cycles-hw-rt --title none --count-in 3
+      When done:
+            ssh one-footed-bride-pod
+            cd Repos/One-footed-bride-tuning
+            LEAD=3 ./concert_mux.sh frames_b338_orchestra_v1 Uploads/b338g_df3_t3_d02_23_t077_ap2_lm17_r1.50 b338_recital_v1.mp4
+      Then copy the final video from the PVC to the host and Dropbox.
+            ssh one-footed-bride-pod ls -lth Repos/One-footed-bride-tuning/b338_recital_v1.mp4
+            cd /home/prent/Dropbox/Uploads/Dn-330-341
+            scp one-footed-bride-pod:Repos/One-footed-bride-tuning/b338_recital_v1.mp4 .
+      
+      
+      Title: Rondo on Bach Chorale BWV338 in One Footed Bride Tuning  
+      Description:  This is a chorale prelude based on "Herr, straf mich nicht in deinem Zorn", "Lord, don't punish me in your anger". A rondo is a common baroque era technique where a melody is repeated several times, interspersed by alternatives that don't repeat. It keeps coming back to the initial section several times throughout the piece. Think of it as an A-C-A-D-A-E and then a B-F-B-G form, where the A and B sections are repeated in between the other sections. I tell the audio rendering program to use chords 0 through 32 as the A section, and insert it into the piece after chord 63 and again after chord 95, and then to take the chords from 64 through 96 and insert it after chord 127. Kind of a double rondo. 
+
+            --rondo_section_a 0 32 --rondo_insert_a_after 63 95 --rondo_section_b 64 96 --rondo_insert_b_after 127
+      
+      The tuning is created by my One Footed Bride Tuning method which seeks out intervals for all the chords using small number ratios. For this example all ratios use integers up to 17. A cent value of an interval is considered to beclose enough to a particular ratio if it's within 3 cents plus or minus from the actual cent value for a ratio. 
+      
+      The algorithm uses Simulated Annealing to find a workable set of tunings for every chord, then a process called Viterbi Optimization is used to choose the best chord tuning that minimizes gaps between the same pitch class of adjacent chords. I repeat the process until it stops finding new results. It's a probabalistic process that though millions of attempts eventually finds a deterministic answer. It takes about an hour to tune 12 chorales on around 100 x86 cores in my kuberay cluster.
+      
+      The audio is created with Csound from samples in the McGill University Master Sample set and some of my own.  The video is created with Blender, controlled by python code. I lean heavily on Claude Code Opus and Fable to build the whole process from tuning to audio to video. 
+      Link: https://youtu.be/M4_Rw31bdAo
+
+_______________
+12/16/26 Trouble with one of the quiet preludes in WTC. BWV853     
+      I found this from three weeks ago:
+            for r in 1:0.005 2:0.009 3:0.02 4:0.04; do python WreckingCrew_v2.py --chorale bwv853p --temperament vrwt --velocity_random 5 --accent 1 --ornaments --trill_glide 0.2 --level_by_velocity --tempo 67 --velocity 54 --rubato_ms 30 --arp_dir rdown_lup --reverb ${r#*:} --letter r${r%%:*}; done
+      None of these have the cutoff I heard on my walk. Once I watched it on Audacity, I decided that it was just a glitch in the playback. There is no cutoff.
+
+      Uploaded the WTC VRWT to https://microtonalnotes.net/listen/Well-Tempered-Clavier/
+___________________
+12/17/26 Post to Substack, Facebook, Youtube, X, Revised the SPRING.md file on Github. All done.
+      But I do want to create a revised Goldberg Variations video. The one on youtube is missing the slides and other ornaments, and the roll on chords.
+
+      Claude command lines for re-rendering and assembling the four:
+            bash goldberg_diamond.sh bwv988-00 bwv988-26 bwv988v25 bwv988v30
+
+            python make_recital.py Uploads/b988-00d7h32_d01_48_t056 Uploads/b988-26d7h32_d01_14_t084 Uploads/b988v25d7h32_d01_45_t058 Uploads/b988v30d7h32_d00_46_t096 --applause sfx/applause_tepid.mp3 --out Uploads/b988d_recital --title "Bach: Goldberg Variations BWV 988 - Aria, Variations 26, 25 and 30"
+                  Uploads/b988d_recital.mp3: 349.92 s;  Uploads/b988d_recital.npy: 2325 notes;  Uploads/b988d_recital.recital.json
+                  title 0-5 s: Bach: Goldberg Variations BWV 988 - Aria, Variations 26, 25 and 30 / Teatro Buero Vallejo, Alcorcon (Madrid)
+                  curtain opens 5-9 s, applause 5-13.78 s
+                  b988-00d7h32_d01_48_t056: 14.78-118.90 s (tempo 56)
+                  b988-26d7h32_d01_14_t084: 121.40-191.17 s (tempo 84)
+                  b988v25d7h32_d01_45_t058: 193.67-294.14 s (tempo 58)
+                  b988v30d7h32_d00_46_t096: 296.64-338.65 s (tempo 96)
+                  applause 339.15-347.92 s, curtain closes 341.646-346.646 s, video ends 349.92 s
+      Send the created files to the pvc:
+            for f in Uploads/b988d_recital.{npy,mp3,recital.json}; do scp $f one-footed-bride-pod:Repos/One-footed-bride-tuning/$f; done
+      Stop the previous run:
+            ./render_farm.sh --stop
+      Then create the video frames:
+            SHARE=1 PER_CARD="2 fs5=1 fs6=1" ARC_MAX="fs5=2000 fs6=2000" SCRIPT=concert_stage.py BLEND=Alcorcon_Recital.blend ./render_farm.sh --npy Uploads/b988d_recital.npy --tempo 60 --duration 349.92 --out frames_b988d_recital_v1 --engine cycles --cycles-hw-rt --samples 64 --title none
+      When it finishes:
+            ./concert_mux.sh frames_b988d_recital_v1 Uploads/b988d_recital b988d_recital_v1.mp4
+      Pull it into the Dropbox folder:
+            ssh one-footed-bride-pod ls -lth Repos/One-footed-bride-tuning/b988d_recital_v1.mp4
+            cd ~/Dropbox/Uploads/goldberg-vrwt-spring-adjusted
+            scp one-footed-bride-pod:Repos/One-footed-bride-tuning/b988d_recital_v1.mp4 .
+      Title: Bach: Goldberg Variations BWV 988 - Aria, Variations 26, 25 and 30
+      DescriptionL This is a rendition of the Goldberg Variations spring-tuned toward the 7-limit diamond. What that means is that the tuning is created by starting with a well temperament, in this case Victorian Rational Well Temperament, and then each note is pulled towards just intervals ratios using numerators and denominators up to 7, but the pull is limited by the original temperament. The result is a temperament that is unique for every note in the piece, almost just, almost tempered.
+      
+      For technical details and code to implement it see the github here: https://github.com/prentrodgers/One-footed-bride-tuning in the file SPRING_TUNING.md. 
+
+      The audio is created in Csound, using Bosendorfer samples. Since this is my Microtonal Slide Bosendorfer, I've replaced all the ornamentations (trills, appoggiatura, mordents, grace notes) as single notes that are frequency modulated to the nearby pitches instead of being played as separate notes. Imagine a piano with a whammy bar inside it, able to move pitches up and down like a slide guitar, but at the speed of an expert pianist.
+      Link: https://youtu.be/84gOlHAaMcY
+
+      ___________________
+      What's next for the video - long term thinking here is encouraged.
+      I've lost the one note, one action relationship that makes it realistic that the instruments in the video are actualy playing the music that you hear. What are my options?
+      1. I think I just have too many instruments. Cut the instruments in half. Instead of 8 sections of 8 instruments, cut it back to 4 instruments in only 4 sections, and see what you get. This means sorting out a lot of changes, perhaps too many to keep the WreckingCrew.py. Maybe separate the process of generating the numpy note file from the creation of the csound input. Filter at that point. Or just reduce some of the numpy repeat calls. 
+      2. Tell Claude to go back to the render code and ensure that the one-to-one relationship between sound and action is maintained. I did that, but it didn't make much difference. See ~/Dropbox/Uploads/Dn-330-341/b338_recital_v1.mp4
+      3. Get rid of the people and use machines playing the instruments. Choose the instruments so that they look best in the video. That means dropping the woodwinds and brass. Replace them with a wind powered organ played by actuators. No keyboard.
+      Keep the guitars (but make them zithers), finger pianos, marimbas, vibraphones, piano, violin, viola, cello, bass. 
+      Just have them all played by mechanical contraptions. 
+      This solves the uncanny valley problem with human subjects. The closer to real you get, the worse it looks. 
+      Some mechanical ideas: 
+      Hurdy-gurdy type rotating discs for the sustained notes on the stringed instruments
+      All instruments and actuators as transparent as possible. Plexiglass instruments so you can see though.
+      Interlocking gears connecting all the actuators on each instrument. The actuators pluck the finger pianos and guitars, hammers to strike the marimba, piano and vibraphone, rotating discs to play sustained notes on strings, valves that open wind streams to organ pipes for woodwinds and brass instruments, but with smoke to show that the air is going through the pipes.
+
+      This is what I asked for: I'd like to create a reduced version of WreckingCrew.py that instead of working with 8 sections of 8 instruments each starts out with just four instruments. It will be designed to play the same kind of music with arpeggiated chords as the current WreckingCrew.py, but simpler. The goal is to use that as the basis for a video showing four musicians playing, but much more detailed and exact in it's reproduction of regular musicians playing.
+
+      He responed: 
+      The new program is WreckingCrew_quartet.py, and it has rendered a first piece for you to hear: Uploads/b338q_q3_t3_d02_06_t060_ap2_lm17_r1.50.mp3 (2:02, with its .npy beside it). I have not listened to it, so balance and musical taste are untested. It is not committed.
+
+            python WreckingCrew_quartet.py --chorale bwv338 --ap 2 --seed 7
+      What each player does
+      Player	Part
+      Flute	      The soprano line, one note at a time, with a breath about every 7 seconds and at every rest. A held note the tuner retuned by a few cents bends, as in the full program.
+      Marimba	Its own broken chords through all four chord notes, single strokes, with an occasional two-note chord where the harmony changes.
+      Guitar	Its own finger-picked broken chords on a steady pulse. Each note rings until its string is picked again or the harmony changes; some harmony changes are a rolled chord.
+      Bass finger piano	
+                  The bass line: a pluck at each harmony change and a rhythm on long chords, sometimes the octave above.
+
+      How it differs from the full program
+      Pitch: every note is at the cents the tuning gives it. An instrument is moved by whole octaves into its range (flute up one, as a rule); there are no random octaves, samples or envelopes.
+      Arrangement: the piece is cut into sections of about 12 beats, and --density_level 0–5 sets how many of the four play in each and how quick the figures are. Everyone plays the last two sections.
+      Repeatable: the seed is printed, and --seed N makes the same piece again.
+      The .npy matches the audio exactly: it holds the times that were written to Csound, so a video will not be off by the small random delay the full program adds after saving.
+      Kept from the full program: the --ap repeat patterns, the tempo choice, --include_slice, rests, the Csound and hall steps, and the 16-column note file that concert_stage.py reads.
+      Left out for now: rondo, chaconne, --articulate and --short_repeats.
+      Checks on the bwv338 render
+
+      No Csound errors.
+      All 26 flute notes and all 319 guitar notes carry the tuning's cents for their chord.
+      The flute never has two notes sounding at once; the marimba never strikes more than two bars together; the guitar never has more than five strings ringing.
+      Dry runs without audio also worked at density 0 and 5, on a placed tuning, and with another line-up (--players clarinet vibraphone guitar cello_pizzicato).
+      Two things to know before the video work:
+
+      The flute cannot tell a repeated note from a held one, because the tuning arrays only record pitch per sixteenth. Two quarter-note Gs in a row come out as one half-note G. Fixing that means reading note onsets from the score.
+      On the present orchestra stage these four voices map to the Flute, Marimba, Baritone Flying V and Bass Finger Piano players, but I have not run the note file through concert_stage.py. A four-player stage is still to be built.
+
+      He has things called rolls, which are set for each instrument. Each instrument has a role, and each role is its own function in WreckingCrew_quartet.py. The instrument only supplies the sound, range and loudness; the role decides how it is played.
+
+      Changing the instruments
+
+      From the command line, pick any four from the table:
+
+      python WreckingCrew_quartet.py --chorale bwv338 --players clarinet vibraphone guitar cello_pizzicato
+      Instrument	                        Role
+      flute, clarinet, oboe	            melody
+      marimba, vibraphone	            broken
+      guitar	                        picked
+      bass_finger_piano, cello_pizzicato	bass
+
+      At most one melody and one bass instrument are allowed; the other seats can be any mix of broken and picked (two marimbas' worth of roles is fine, but the four names must differ).
+
+      To add an instrument, add one line to the INSTRUMENTS table near the top of the file:
+
+
+      'harp': dict(voice='harp1', role='picked', lo=36, hi=96, centre=64, pan=11, vol=8.0, vel=72),
+      voice is the instrument's name in atu.init_voice_time() (the same names the full program uses: harp1, vliv1, celp1, and so on).
+      role is which playing function it goes through.
+      lo, hi, centre are the range and preferred middle, in MIDI numbers; the part is moved by whole octaves to fit.
+      pan, vol, vel are stereo position, volume and velocity.
+      Changing how a role plays
+
+      Role	      Function	Its dials (tables at the top of the file, one entry per density level 0–5)
+      melody	melody_part	BREATH_SECONDS, BREATH_GAP
+      broken	broken_part	MARIMBA_STEPS (note lengths), MARIMBA_REST (strokes left out), MARIMBA_ORDERS (the order through the chord notes), and the 0.30 chance of a two-note chord inside the function
+      picked	picked_part	GUITAR_UNIT (the pulse), STRUM (how often a harmony change is strummed), STRUM_GAP, GUITAR_ORDERS
+      bass	      bass_part	BASS_CELLS (the rhythms), BASS_OCTAVE (how often the octave above)
+      Two things are shared by all roles:
+
+      plan() decides who plays in each section and how loudly; ACTIVE sets how many play at once per density level.
+      to_rows() turns notes into Csound lines: accents, the small timing delay, velocity and volume.
+      
+      Adding a new style of playing
+
+      Write a function with the same shape as the others (it receives the piece, the instrument, the harmonies, and returns a list of notes with start, dur, pitch, accent, and optionally ring), add it to the PARTS dictionary under a new role name, and give an instrument that role. A bowed-string role with slurs, or a marimba roll on long chords, would go in this way.
+
+      One limit: the dials are shared by role, not by instrument, so a marimba and a vibraphone in the same quartet play with the same settings. If you want them to differ, say so and I will move the dials into the instrument table.
+
+      See what another round of ray-ratchet.sh does to 330..341:
+            ./ray-ratchet.sh --chorales bwv{330..341}
+            ./ray-ratchet.sh --attach
+      I had Claude reduce the memory requirements, and it ran. How much memory is actually needed:
+            q='max by (pod) (max_over_time(container_memory_working_set_bytes{namespace="default",pod=~"tuning-.*",container=~"ray-.*"}[6h]))/2^30'
+kubectl get --raw "/api/v1/namespaces/prometheus/services/kube-prometheus-stack-prometheus:9090/proxy/api/v1/query?query=$(python3 -c 'import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))' "$q")" | python3 -c 'import json,sys
+for r in sorted(json.load(sys.stdin)["data"]["result"],key=lambda r:-float(r["value"][1])): print(r["metric"]["pod"], round(float(r["value"][1]),2), "GiB")'
+                  tuning-w16-worker-knlcm 2.13 GiB
+                  tuning-w16-worker-fcw2f 2.1 GiB
+                  tuning-w16-worker-5k72h 2.05 GiB
+                  tuning-w16-worker-7fw9l 2.01 GiB
+                  tuning-w12-worker-mm2d6 1.85 GiB
+                  tuning-w12-worker-57qnj 1.81 GiB
+                  tuning-w12-worker-48cst 1.8 GiB
+                  tuning-head-mmzc4 1.79 GiB
+                  tuning-w12-worker-prrtg 1.74 GiB
+                  tuning-head-z8zx4 1.68 GiB
+                  ......
+                  tuning-w8-worker-wtgzg 0.32 GiB
+      None used 2GB or more. We can scale down the request. 
+
+______________________
+12/18/26 New best-tunings. Three total runs of ray-ratchet until it stopped making meaningful improvements
+      This third run still produced two new winners, 332 and 338. Redo the ensemble and chorale prelude versions of mp3. 
+      Copy the best tunings to fs1 repo.
+            ssh one-footed-bride-pod ls -1 Repos/One-footed-bride-tuning/Archive/straw-man/best-tunings/bwv{330..341}*.* 
+            scp one-footed-bride-pod:Repos/One-footed-bride-tuning/Archive/straw-man/best-tunings/bwv{330..341}*.* Archive/straw-man/best-tunings/
+            for c in {330..341}; do python WreckingCrew_v2.py --chorale $c --numpy_dir Archive/straw-man/best-tunings --letter h --ensemble ensembles/bwv262-octet.yaml; done
+      I accidentally deleted two of them, so I had to redo them:
+            for c in bwv339 bwv341; do python WreckingCrew_v2.py --chorale $c --numpy_dir Archive/straw-man/best-tunings --letter h --ensemble ensembles/bwv262-octet.yaml; done
+      Copy them to Dropbox:
+            cp ~/Repos/One-footed-bride-tuning/Uploads/b{330..341}h*.mp3 .
+      Repeat the customized WreckingCrew.py commands above
+            python WreckingCrew.py --chorale_list bwv330 --mod_letter i --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 4 --ap 3 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 95
+            python WreckingCrew.py --chorale_list bwv331 --mod_letter i --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 0 --ap 2 --articulate_gain 0.1,0.5 --rondo_section_a 0 40 --rondo_insert_a_after 79 119
+            python WreckingCrew.py --chorale_list bwv332 --mod_letter i --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 2 --ap 3 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 95
+            python WreckingCrew.py --chorale_list bwv333 --mod_letter i --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 3 --ap 1 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 95 --rondo_section_b 64 96 --rondo_insert_b_after 127
+            python WreckingCrew.py --chorale_list bwv334 --mod_letter i --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 1 --ap 2 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 95 127
+            python WreckingCrew.py --chorale_list bwv335 --mod_letter i --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 5 --ap 3 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 95
+            python WreckingCrew.py --chorale_list bwv336 --mod_letter i --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 4 --ap 4 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 95
+            python WreckingCrew.py --chorale_list bwv337 --mod_letter i --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 3 --ap 1 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 127 --rondo_section_b 64 96 --rondo_insert_b_after 159
+            python WreckingCrew.py --chorale_list bwv338 --mod_letter i --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 2 --ap 2 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 63 95 --rondo_section_b 64 96 --rondo_insert_b_after 127
+            python WreckingCrew.py --chorale_list bwv339 --mod_letter i --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 1 --ap 3 --articulate_gain 0.1,0.5 --rondo_section_a 0 36 --rondo_insert_a_after 75 115 155
+            python WreckingCrew.py --chorale_list bwv340 --mod_letter i --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 0 --ap 4 --articulate_gain 0.1,0.5 --rondo_section_a 0 32 --rondo_insert_a_after 95 191 --rondo_section_b 128 160 --rondo_insert_b_after 223
+            python WreckingCrew.py --chorale_list bwv341 --mod_letter i --numpy_dir Archive/straw-man/best-tunings --cent_file_partial='-opt.npy' --density_level 2 --ap 1 --articulate_gain 0.1,0.5 --rondo_section_a 0 44 --rondo_insert_a_after 91 --rondo_section_b 44 92 --rondo_insert_b_after 111
+      Then copy them to the dropbox folder:
+            cd /home/prent/Dropbox/Uploads/Dq-330-341
+            cp ~/Repos/One-footed-bride-tuning/Uploads/b{330..341}i*.mp3 .
+      Make the playlists:
+            ls -1 b{330..341}h*.mp3 > P-ens.m3u # ensembles playing the chorale straight
+            ls -1Sr b{330..341}i*.mp3 > P-pre.m3u # chorale preludes in the form of rondos based on the chorales
+      
+________________________
+12/21/26 Back to the WreckingCrew_quartet.py. Does it include the --ap argument to repeat the chords varying number of times?
+
+      It's gone to the crapper. I asked him to start over: We have gotten ourselves into a bad place now. The result of all these introductions of randomness has created a cascade of random notes. Let's go back to the beginning. 4 sections with 4 instruments each. sections: 1. tuned-percussion with a mix of marimba, finger piano, pizzicato strings, harp playing arpeggios in the style of the back WTC preludes.  2. sustained with a mix of flute, clarine, oboe, french horn playing chords that have interesting envelopes that overlap with each other, getting louder and softer to have the pitches gradually shift from one instrument to the other so that long sustained chords are constantly shifting from note to note 3. bass with a mix of bass finger piano, tuba, bassoon, and double bass, playing mostly the bass part 40%, tenor part 20%, alto 20% and soprano 20% and 4. martele with a mix violin, oboe, clarinet, trumpet playing chords in interesting rhythms of repeating short bursts, sometimes all togther, sometimes boucing back and forth between instruments. Each chord should be held for a minimum of 8 1/16th notes per chord, up to 16 1/16th notes per chord. Everyone is always on the same chord.
+
+      The program is rebuilt as four sections of four, and there is a sample: Uploads/b338y_qv_t1_d04_27_t112_ap0_lm17_r1.50.mp3 (bwv338, --seed 7, letter y, 4:27 at tempo 112). 
+
+      All the earlier machinery is gone: role trading, octave and envelope schedules, dropped notes, lengthened notes and rests.
+
+      What each section plays
+      Section	      Players	                                    What it does
+      Tuned percussion	marimba, finger piano, violin pizzicato, harp	Two hands: the upper hand plays one of the nine prelude figures, the lower hand a slower left-hand figure an octave below at half the speed. Both restart on every chord, so the bar is as long as the chord.
+      Sustained	      flute, clarinet, oboe, French horn	            Each player swells and fades on one chord note for 10 to 18 sixteenths, then takes whichever note the others are covering least. Their swells are staggered, so one peaks while another changes.
+      Bass	            bass finger piano, tuba, bassoon, double bass	A slow line dividing each chord in one, two or three notes. Each note is drawn 40% bass, 20% tenor, 20% alto, 20% soprano, all in the low octaves.
+      Martelé	      violin martelé, a oboe, a clarinet, trumpet	Short notes in an eight-step burst rhythm that restarts on every chord. Either all together on different chord notes, or each burst thrown to the next player, or each note thrown to the next.
+      
+      How it is put together
+      Chord lengths: each sixteenth of the score lasts 8 to 16 sixteenths, any number, drawn separately for each. --hold MIN MAX changes the limits; --ap is gone, and the file name carries ap0.
+      Players come and go: each section keeps its line-up and its material (figure, hands, bass rhythm, burst pattern) for 3 to 6 chords, then redraws, each section on its own count.
+      Density: --density_level 0 is one player per section, 3 is two or three, 5 is all four. With no level it wanders slowly, as before.
+      Tempo: drawn from 100 to 120 unless you give --tempo.
+      
+      Checks on the sample
+      All 5,800 notes carry the tuning's pitch.
+      No note is still sounding after its pitch has left the chord.
+      No wind plays two notes at once.
+      
+      Choices I made that you may want to change
+      Pizzicato strings is the violin pizzicato only; viola and cello pizzicato samples exist if you want one of those instead.
+      Speed of the arpeggios: each phrase is either sixteenths over eighths or eighths over quarters, chosen at random.
+      Chord joins in the sustained section: a note that begins a harmony sounds at once and one that ends it sounds to the end; only notes inside a long harmony use the swell-and-fade envelopes. Without that every chord change would be a dip in volume.
+      The bass rhythm is shared by the bass players in a phrase, but each draws its own chord note.
+      Volumes and ranges for the tuba, trumpet and martelé violin are my estimates.
+
+      I asked Claude to imlement the 4 chaconne arguments.
+            [--chaconne_section START END]
+            [--chaconne_insert_after CHORD [CHORD ...]]
+            [--chaconne_repeats N] # <-- how many times to repeat it each time. Never used that 
+            [--chaconne_density LEVEL [LEVEL ...]] # <-- make it so each repeat has a different density. 
+      For example, try it with the highest (bwv337 @ 60.6) and lowest scored (bwv341 @ 48.3)chorales
+      Plan the parts to copy and end the piece:
+            python rondo_plan.py bwv337 bwv341
+      Suggestions for 337:
+                  phrase   rondo_section   measures     --rondo_insert_*_after
+                  1       0 32              0-1          31
+                  2      32 64              2-3          63
+                  6     160 192             10-11 
+      Code to play the piece:
+            python WreckingCrew_quartet.py --chorale bwv337 --ap 3 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 4 --chaconne_density 1 3 2 4  --include_slice 0 32 --include_slice 160 192
+      That one sounds pretty good. First time I've felt that. A little to much Philip Glassian
+      Suggestions for 341:
+                  phrase   rondo_section   measures     --rondo_insert_*_after
+                  1       0 16              (0)-1        15
+                  2      16 44              1-3          43
+                  5     112 144             7-9         
+      You can have two different chaconne_section values
+            python WreckingCrew_quartet.py --chorale bwv341 --ap 4 --chaconne_section 0 16 --chaconne_insert_after 15 --chaconne_repeats 4 --chaconne_density 0 3 2 5  --chaconne_section 16 44 --chaconne_insert_after 43 --include_slice 0 44 --include_slice 112 144
+
+      I'd like a ritardando at the end. Claude coded it up with the tempo statement in csound. 
+      Two options control it, and it is on by default:
+
+            --ritard_chords N: how many sixteenths of the score, counted from the end, the slowing covers. The default is 32, two bars of 4/4. --ritard_chords 0 turns it off.
+            --ritard_to X: the tempo reached at the end, as a fraction of the piece's tempo. The default is 0.5.
+      Things to know:
+
+      It is a long, gentle ritard. Each sixteenth of the score lasts 4 to 16 steps at --ap 4, so two bars is over a minute. If that sounds like drifting more than arriving, try --ritard_chords 8 or 16 for a later, steeper slowdown, or a lower --ritard_to.
+      Too long.
+            python WreckingCrew_quartet.py --chorale bwv341 --ap 4 --chaconne_section 0 16 --chaconne_insert_after 15 --chaconne_repeats 4 --chaconne_density 0 3 2 5  --chaconne_section 16 44 --chaconne_insert_after 43 --include_slice 0 44 --include_slice 112 144  --ritard_chords 5 # was 16
+      Try 339.
+            python rondo_plan.py bwv339 bwv336
+            phrase   --rondo_section_*   measures     --rondo_insert_*_after
+                  1       0 36              0-2          35
+                  2      36 76              2-4          75
+                  3      76 116             5-7          115
+                  4     116 156             7-9          155
+                  5     156 204             10-12      
+            python WreckingCrew_quartet.py --chorale bwv339 --ap 5 --chaconne_section 0 16 --chaconne_insert_after 15 --chaconne_repeats 4 --chaconne_density 0 3 2 5  --chaconne_section 16 44 --chaconne_insert_after 43 --include_slice 0 44 --include_slice 112 144  --ritard_chords 5
+      Then 336
+            phrase   --rondo_section_*   measures     --rondo_insert_*_after
+                  1       0 32              (0)-2        31
+                  2      32 64              2-4          63
+                  3      64 96              (4)-6        95
+                  4      96 128             6-8       
