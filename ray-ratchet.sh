@@ -112,9 +112,10 @@ kubectl get --raw /readyz --request-timeout=10s >/dev/null 2>&1 \
 # 10 CPU limit), which goes as well so the w8 worker on fs3 has the node to itself.
 # Since 9 Dec 2026 OpenClaw's primary is llama-qwen4 (Qwen4 35B-A3B, llama.cpp; up to 32Gi on fs5)
 # and its first fallback llama-qwen4-b580 on fs2 (16Gi requested, about 22 GiB in use); both go too.
+# Since 17 Dec 2026 llama-qwen4-b50 on fs12's B50 goes as well: fs12 has a w12 Ray worker now.
 # LLM_DEPLOY is a list of namespace/deployment, separated by spaces or commas;
 # LLM_DEPLOY=none leaves them all alone.
-LLM_DEPLOY="${LLM_DEPLOY:-vllm/llama-qwen4 vllm/llama-qwen4-b580 vllm/strata-flash-next vllm/strata-swift-b580 default/qwen3-14b-int4-ov-predictor}"
+LLM_DEPLOY="${LLM_DEPLOY:-vllm/llama-qwen4 vllm/llama-qwen4-b580 vllm/llama-qwen4-b50 vllm/strata-flash-next vllm/strata-swift-b580 default/qwen3-14b-int4-ov-predictor}"
 
 # The RayCluster goes, and each LLM comes back to the replica count the run noted
 # on its Deployment (annotation ray-ratchet-replicas) when it scaled it to 0 --

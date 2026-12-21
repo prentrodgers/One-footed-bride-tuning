@@ -287,7 +287,8 @@ arc_restore() {
 # holds about 22 GiB of fs2's RAM; Qwen3-14B is the second fallback. A launch scales each to 0 and notes the old replica count on the Deployment itself, so the
 # waiter or --stop (from any shell, any time later) can put it back. LLM_DEPLOY is a list of
 # namespace/deployment, separated by spaces or commas; LLM_DEPLOY=none leaves them all alone.
-LLM_DEPLOY=${LLM_DEPLOY:-vllm/llama-qwen4 vllm/llama-qwen4-b580 vllm/strata-flash-next vllm/strata-swift-b580 default/qwen3-14b-int4-ov-predictor}
+# Since 17 Dec 2026 llama-qwen4-b50 holds the B50 on fs12, which a B50=1 render needs; it goes as well.
+LLM_DEPLOY=${LLM_DEPLOY:-vllm/llama-qwen4 vllm/llama-qwen4-b580 vllm/llama-qwen4-b50 vllm/strata-flash-next vllm/strata-swift-b580 default/qwen3-14b-int4-ov-predictor}
 LLM_NOTE=render-farm-replicas
 llm_off() {
   [ "$LLM_DEPLOY" != none ] || return 0

@@ -482,7 +482,7 @@ data:
       {
        "id": 11,
        "type": "timeseries",
-       "title": "Node CPU utilisation (fleet)",
+       "title": "Memory used per Ray pod",
        "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -490,6 +490,212 @@ data:
        "gridPos": {
         "x": 0,
         "y": 20,
+        "w": 12,
+        "h": 8
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (node, pod) (container_memory_working_set_bytes{namespace=\"default\",pod=~\"tuning-.*\",container=~\"ray-worker|ray-head\"})",
+         "legendFormat": "{{node}} {{pod}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "custom": {
+          "lineWidth": 1,
+          "fillOpacity": 12,
+          "showPoints": "never"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 12,
+       "type": "timeseries",
+       "title": "Memory used per Ray pod, % of its request",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 20,
+        "w": 12,
+        "h": 8
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "100 * sum by (node, pod) (container_memory_working_set_bytes{namespace=\"default\",pod=~\"tuning-.*\",container=~\"ray-worker|ray-head\"}) / sum by (node, pod) (kube_pod_container_resource_requests{namespace=\"default\",pod=~\"tuning-.*\",container=~\"ray-worker|ray-head\",resource=\"memory\"})",
+         "legendFormat": "{{node}} {{pod}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "min": 0,
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 100
+           }
+          ]
+         },
+         "custom": {
+          "thresholdsStyle": {
+           "mode": "line"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 13,
+       "type": "timeseries",
+       "title": "Memory per running pass, by node (worker pod / passes running)",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 12,
+        "h": 8
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (node) (container_memory_working_set_bytes{namespace=\"default\",pod=~\"tuning-.*\",container=~\"ray-worker\"}) / (sum by (node) (ray_tasks{ray_io_cluster=\"tuning\",Name=~\"ray-.+-t[0-9]+_r[0-9.]+_lm[0-9]+-p[0-9]+\",State=\"RUNNING\"}) > 0)",
+         "legendFormat": "{{node}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "custom": {
+          "lineWidth": 1,
+          "fillOpacity": 12,
+          "showPoints": "never"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 14,
+       "type": "bargauge",
+       "title": "Peak memory per Ray pod over the time range shown",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 8
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "max by (node, pod) (max_over_time(container_memory_working_set_bytes{namespace=\"default\",pod=~\"tuning-.*\",container=~\"ray-worker|ray-head\"}[$__range]))",
+         "legendFormat": "{{node}} {{pod}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "min": 0,
+         "max": 12884901888,
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "blue"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        }
+       }
+      },
+      {
+       "id": 15,
+       "type": "timeseries",
+       "title": "Node CPU utilisation (fleet)",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 36,
         "w": 12,
         "h": 8
        },
@@ -524,7 +730,7 @@ data:
        }
       },
       {
-       "id": 12,
+       "id": 16,
        "type": "timeseries",
        "title": "CPU package temperature (fleet)",
        "datasource": {
@@ -533,7 +739,7 @@ data:
        },
        "gridPos": {
         "x": 12,
-        "y": 20,
+        "y": 36,
         "w": 12,
         "h": 8
        },
@@ -590,7 +796,7 @@ data:
        }
       },
       {
-       "id": 13,
+       "id": 17,
        "type": "timeseries",
        "title": "UPS power (watts)",
        "datasource": {
@@ -599,7 +805,7 @@ data:
        },
        "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 44,
         "w": 12,
         "h": 8
        },
@@ -619,8 +825,8 @@ data:
           "type": "prometheus",
           "uid": "prometheus"
          },
-         "expr": "sum(network_ups_tools_ups_load{ups=~\"apc-a|apc-b\"} * on(ups) group_left() network_ups_tools_ups_realpower_nominal / 100)",
-         "legendFormat": "closet (apc-a + apc-b)"
+         "expr": "sum(network_ups_tools_ups_load{ups=~\"apc-a|apc-b|desk\"} * on(ups) group_left() network_ups_tools_ups_realpower_nominal / 100)",
+         "legendFormat": "15 A circuit (apc-a + apc-b + desk)"
         }
        ],
        "fieldConfig": {
@@ -660,7 +866,7 @@ data:
        }
       },
       {
-       "id": 14,
+       "id": 18,
        "type": "timeseries",
        "title": "CPU clock of busy cores",
        "datasource": {
@@ -669,7 +875,7 @@ data:
        },
        "gridPos": {
         "x": 12,
-        "y": 28,
+        "y": 44,
         "w": 12,
         "h": 8
        },
@@ -708,7 +914,7 @@ data:
        }
       },
       {
-       "id": 15,
+       "id": 19,
        "type": "text",
        "title": "Pass results",
        "datasource": {
@@ -717,7 +923,7 @@ data:
        },
        "gridPos": {
         "x": 0,
-        "y": 36,
+        "y": 52,
         "w": 24,
         "h": 3
        },
@@ -1321,8 +1527,8 @@ data:
           "type": "prometheus",
           "uid": "prometheus"
          },
-         "expr": "sum(network_ups_tools_ups_load{ups=~\"apc-a|apc-b\"} * on(ups) group_left() network_ups_tools_ups_realpower_nominal / 100)",
-         "legendFormat": "closet (apc-a + apc-b)"
+         "expr": "sum(network_ups_tools_ups_load{ups=~\"apc-a|apc-b|desk\"} * on(ups) group_left() network_ups_tools_ups_realpower_nominal / 100)",
+         "legendFormat": "15 A circuit (apc-a + apc-b + desk)"
         }
        ],
        "fieldConfig": {

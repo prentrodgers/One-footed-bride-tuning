@@ -70,7 +70,9 @@ HOSTS=("$@")
 # CAP_W=40 lowers their peak.
 # fs1 is deliberately NOT here: a low-power server that stays on balanced
 # (under 70 W at 100% CPU) — never switch its profile.
-[ ${#HOSTS[@]} -eq 0 ] && HOSTS=(fs2 fs3 fs4 fs5 fs6 fs7 fs8 fs9 fs10 fs11)
+# fs12 (Ryzen 5 9600X, tuned-ppd) and fs14 (i5-14500T, plain tuned) added
+# 17 Dec 2026 with their Ray workers.
+[ ${#HOSTS[@]} -eq 0 ] && HOSTS=(fs2 fs3 fs4 fs5 fs6 fs7 fs8 fs9 fs10 fs11 fs12 fs14)
 SSH="ssh -o BatchMode=yes -o ConnectTimeout=5"
 
 GPU_LINES='[igpu]

@@ -21,6 +21,19 @@
 # emptyDir home around it (the image's /home/prent is root's), seLinux level
 # s0, uid 1000, node affinity to the nodes that can mount dropbox-pvc.
 #
+# ── Memory (17 Dec 2026) ──────────────────────────────────────────────────
+# The pods ask for about half what the table below shows: 5 / 4 / 3Gi for
+# w16 / w12 / w8, and 2Gi for the head.  Measured over two 12-chorale runs
+# (bwv330-341, Grafana "tuning jobs" memory panels): a pass takes 0.4-0.6Gi,
+# and the pods peaked at 2.1 / 1.8 / 1.4Gi and the head at 1.8Gi.  The old
+# 11 / 9 / 6Gi no longer fitted fs9 (9.2Gi free after a third OSD and
+# immich-server), which left a w16 worker Pending and the run unstarted.
+# Ray would work its task memory out from the pod's limit, and a task declares
+# 2.5GiB (ray_ratchet.py --task_memory_gb), so a smaller limit alone means
+# fewer tasks: at 8Gi the w16 pods ran 3 passes, not 4.  Hence `memory:` in
+# each group's rayStartParams, which fixes the task count whatever the limit.
+# A long piece that needs more: raise the limits here, not --task_memory_gb.
+#
 # ── Sizing (24 Oct 2026) ──────────────────────────────────────────────────
 # One worker pod per node, sized to what the node has FREE after its resident
 # pods (Ceph, monitoring, the jupyter deployment), not to its allocatable
@@ -43,7 +56,9 @@
 #                                                              jupyter 16Gi + 4 OSDs 16.4 + immich-ml 4)
 #   fs10        11.5 / 29.0Gi        8 /  6Gi     2     3.5 / 23Gi   (added 7 Nov 2026: Prometheus, zot, open-webui)
 #   fs11        11.5 / 29.3Gi        8 /  6Gi     2     3.5 / 23Gi   (added 7 Nov 2026)
-#                                                    29 concurrent tasks
+#   fs12        11.6 / 28.8Gi       12 /  4Gi     3     0.6 / 25Gi   (added 17 Dec 2026)
+#   fs14        19.6 / 13.6Gi       16 /  5Gi     4     3.6 / 8.6Gi  (added 17 Dec 2026)
+#                                                    35 concurrent tasks since 17 Dec 2026 (28 before: fs1 out, fs12 and fs14 in)
 #   (w16 2 x 4 + w12 3 x 3 + w8 6 x 2; 25 before fs10/fs11, after fs6 moved to w8)
 #   plus the head (0.5 CPU / 1.5Gi requested) on fs1, fs4 or fs9 -- see the
 #   headGroupSpec comment.  ray-ratchet.sh scales vllm/strata-flash-next
@@ -112,7 +127,7 @@ spec:
               - matchExpressions:
                 - key: kubernetes.io/hostname
                   operator: In
-                  values: [fs4, fs9]
+                  values: [fs4]   # fs9 out 17 Dec 2026: 9.2Gi free there, all of it the worker's
         containers:
         - name: ray-head
           image: quay.io/prentrodgers/python-music:0.11
@@ -139,7 +154,7 @@ spec:
           # Small requests so it fits in that slack; burstable limits because
           # select_best_and_render.py runs here at the end of a run.
           resources:
-            requests: {cpu: "500m", memory: "1536Mi"}
+            requests: {cpu: "500m", memory: "2Gi"}    # 2Gi, was 1536Mi (17 Dec 2026): it peaks at 1.8Gi
             limits:   {cpu: "2", memory: "3Gi"}
           volumeMounts: &mounts
           - mountPath: /home/prent
@@ -207,11 +222,12 @@ spec:
   # Three groups differing only in size and node list — see the table above.
   # The group name is in the pod name (tuning-w16-worker-xxxxx).
   - groupName: w16
-    replicas: 2
-    minReplicas: 2
-    maxReplicas: 2
+    replicas: 3
+    minReplicas: 3
+    maxReplicas: 3
     rayStartParams:
       num-cpus: "16"
+      memory: "10737418240"              # 4 x 2.5GiB: what Ray hands out to tasks, not what the pod may use
       object-store-memory: "500000000"
     template:
       metadata:
@@ -228,7 +244,7 @@ spec:
               - matchExpressions:
                 - key: kubernetes.io/hostname
                   operator: In
-                  values: [fs7, fs9]             # fs5 to w8 (10/24/26)
+                  values: [fs7, fs9, fs14]       # fs5 to w8 (10/24/26); fs14 (i5-14500T, 20 threads, 15Gi) added 17 Dec 2026
           # One pod per node: a second on the same node would not fit anyway,
           # and this makes the failure a clear Pending instead of a surprise.
           podAntiAffinity: &one-per-node
@@ -253,8 +269,9 @@ spec:
             failureThreshold: 12
           readinessProbe: *worker-probe
           resources:
-            requests: {cpu: "16", memory: "11Gi"}
-            limits:   {cpu: "16", memory: "11Gi"}
+            # 5Gi, was 11Gi (17 Dec 2026): see "Memory" in the sizing notes above.
+            requests: {cpu: "16", memory: "5Gi"}
+            limits:   {cpu: "16", memory: "5Gi"}
           volumeMounts: *mounts
           env: &env
           # The tuner's environment, as in the Job template.  Ray worker
@@ -282,11 +299,12 @@ spec:
   # kubelet does not count, and three tasks on top ran it out of memory (desktop frozen,
   # node NotReady for five minutes, Grafana OOM-killed).
   - groupName: w12
-    replicas: 2
-    minReplicas: 2
-    maxReplicas: 2
+    replicas: 3
+    minReplicas: 3
+    maxReplicas: 3
     rayStartParams:
       num-cpus: "12"
+      memory: "8053063680"              # 3 x 2.5GiB: what Ray hands out to tasks, not what the pod may use
       object-store-memory: "500000000"
     template:
       metadata:
@@ -303,7 +321,8 @@ spec:
               - matchExpressions:
                 - key: kubernetes.io/hostname
                   operator: In
-                  values: [fs2, fs8]        # fs1 out: see above.  fs6 to w8: 11.4 CPU free since Ceph's mds-b and mgr-a landed there (3 Nov 2026)
+                  values: [fs2, fs8, fs12]  # fs12 (Ryzen 5 9600X, 12 threads, 30Gi; no longer a desktop) added 17 Dec 2026.
+                                            # fs1 out: see above.  fs6 to w8: 11.4 CPU free since Ceph's mds-b and mgr-a landed there (3 Nov 2026)
           podAntiAffinity: *one-per-node
         containers:
         - name: ray-worker
@@ -319,8 +338,8 @@ spec:
             # (Ceph CSI plugins, kserve, cdi, kubevirt...) request 4.41, so 12 left this
             # worker Pending and ray-ratchet.sh gave up.  The limit and num-cpus stay 12,
             # so it still runs three 4-CPU tasks; QoS becomes Burstable.
-            requests: {cpu: "11", memory: "9Gi"}
-            limits:   {cpu: "12", memory: "9Gi"}
+            requests: {cpu: "11", memory: "4Gi"}     # was 9Gi (17 Dec 2026)
+            limits:   {cpu: "12", memory: "4Gi"}
           volumeMounts: *mounts
           env: *env
         volumes: *volumes
@@ -340,6 +359,7 @@ spec:
     maxReplicas: 6
     rayStartParams:
       num-cpus: "8"
+      memory: "5368709120"              # 2 x 2.5GiB: what Ray hands out to tasks, not what the pod may use
       object-store-memory: "500000000"
     template:
       metadata:
@@ -368,8 +388,8 @@ spec:
           livenessProbe: *worker-probe
           readinessProbe: *worker-probe
           resources:
-            requests: {cpu: "8", memory: "6Gi"}
-            limits:   {cpu: "8", memory: "6Gi"}
+            requests: {cpu: "8", memory: "3Gi"}      # was 6Gi (17 Dec 2026)
+            limits:   {cpu: "8", memory: "3Gi"}
           volumeMounts: *mounts
           env: *env
         volumes: *volumes

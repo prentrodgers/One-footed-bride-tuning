@@ -74,12 +74,14 @@ def node_panels(y):
                                                                   {"color": "orange", "value": 75},
                                                                   {"color": "red", "value": 85}]},
                      "custom": {"thresholdsStyle": {"mode": "line"}}}}}),
-        # Power: the closet's two UPSs share one 15 A circuit (1,440 W continuous); the
+        # Power: the closet's two UPSs and the desk's share one 15 A circuit (1,440 W
+        # continuous); the sum left the desk out until 17 Dec 2026.  The bedroom UPS
+        # (fs14) is on another circuit and is shown but not summed.  The
         # cap test of 8 Nov 2026 drew 900 / 951 / 1043 W from them at CAP_W 40 / 50 / 60.
         panel("timeseries", "UPS power (watts)",
               [(f'{ups_w}', "{{ups}}"),
-               (f'sum({ups_w.replace("network_ups_tools_ups_load", "network_ups_tools_ups_load{ups=~\"apc-a|apc-b\"}")})',
-                "closet (apc-a + apc-b)")], 0, y + 8, 12, 8, unit="watt",
+               (f'sum({ups_w.replace("network_ups_tools_ups_load", "network_ups_tools_ups_load{ups=~\"apc-a|apc-b|desk\"}")})',
+                "15 A circuit (apc-a + apc-b + desk)")], 0, y + 8, 12, 8, unit="watt",
               extra={"fieldConfig": {"defaults": {"min": 0,
                      "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": None},
                                                                   {"color": "red", "value": 1300}]},
@@ -128,8 +130,35 @@ t += [panel("timeseries", "Passes running, by node",
       panel("timeseries", "CPU cores used by the Ray pods, by node",
             [(f'sum by (node) (rate(container_cpu_usage_seconds_total{{{RAY_POD}}}[2m]))', "{{node}}")],
             12, 12, 12, 8, unit="short")]
-t += node_panels(20)
-t += [panel("text", "Pass results", [], 0, 36, 24, 3,
+# Memory (17 Dec 2026).  cAdvisor's working set is what the kubelet holds against
+# the pod's limit; the request is from kube-state-metrics.  Ray's own per-task
+# figure (ray_component_uss_bytes) is no use here: it counts the Ray worker process
+# only, 0.12 GiB a pass, and the tuner runs as a child of it.  So memory per pass
+# is the worker pod's memory over the passes running on its node.
+MEM = f'container_memory_working_set_bytes{{{RAY_POD}}}'
+REQ = f'kube_pod_container_resource_requests{{{RAY_POD},resource="memory"}}'
+WORKER_MEM = MEM.replace("ray-worker|ray-head", "ray-worker")
+t += [panel("timeseries", "Memory used per Ray pod",
+            [(f'sum by (node, pod) ({MEM})', "{{node}} {{pod}}")], 0, 20, 12, 8, unit="bytes"),
+      panel("timeseries", "Memory used per Ray pod, % of its request",
+            [(f'100 * sum by (node, pod) ({MEM}) / sum by (node, pod) ({REQ})', "{{node}} {{pod}}")],
+            12, 20, 12, 8, unit="percent",
+            extra={"fieldConfig": {"defaults": {"min": 0,
+                   "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": None},
+                                                                {"color": "red", "value": 100}]},
+                   "custom": {"thresholdsStyle": {"mode": "line"}}}}})]
+t += [panel("timeseries", "Memory per running pass, by node (worker pod / passes running)",
+            [(f'sum by (node) ({WORKER_MEM}) / (sum by (node) (ray_tasks{{{PASS},State="RUNNING"}}) > 0)', "{{node}}")],
+            0, 28, 12, 8, unit="bytes"),
+      panel("bargauge", "Peak memory per Ray pod over the time range shown",
+            [(f'max by (node, pod) (max_over_time({MEM}[$__range]))', "{{node}} {{pod}}")],
+            12, 28, 12, 8, unit="bytes",
+            extra={"options": {"orientation": "horizontal", "displayMode": "basic", "valueMode": "color",
+                               "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False}},
+                   "fieldConfig": {"defaults": {"min": 0, "max": 12 * 2**30,
+                                                "color": {"mode": "fixed", "fixedColor": "blue"}}}})]
+t += node_panels(36)
+t += [panel("text", "Pass results", [], 0, 52, 24, 3,
             extra={"options": {"mode": "markdown", "content":
                    "GapSum, gaps and chord averages per pass are not metrics: they are in "
                    "`Archive/straw-man/ray-ratchet-<start>.tsv` and the driver's status tables "
