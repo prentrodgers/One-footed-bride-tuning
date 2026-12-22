@@ -10,10 +10,12 @@ and everyone is always on the chord of that moment.  The four sections each do o
     percussion   marimba, finger piano, violin pizzicato, harp.  Arpeggios in the manner of the
                  preludes of the Well-Tempered Clavier, Book I, in two hands: some of the players a
                  quick figure over all four notes of the chord (FIGURES, from preludes 1, 2, 3, 5, 6,
-                 9, 12 and 21), the others a slower one below it (LOW_FIGURES).  The figure starts
-                 again with every chord, so the bars are as long as the chords are.  The hands and
+                 9, 12 and 21), the others a slower one below it (LOW_FIGURES).  A figure goes
+                 round and round through the changes of chord, only its pitches changing, and
+                 starts again at each phrase of the chorale (--restart_at).  The hands and
                  the figures change every few chords, and each time the quick figure is read one
-                 of four ways: forwards, backwards, upside down or upside down backwards.
+                 of four ways: forwards, backwards, upside down or upside down backwards.  Over
+                 each figure's run a player goes loud, soft, loud or soft, loud, soft (SHAPES).
     sustained    flute, clarinet, oboe, french horn.  The chord held, each player swelling and
                  fading on one note of it and then taking another, their swells overlapping, so a
                  long chord keeps moving from note to note and from instrument to instrument.
@@ -21,7 +23,8 @@ and everyone is always on the chord of that moment.  The four sections each do o
                  40% of the time, the tenor, alto and soprano notes 20% each, all in the low octaves.
     martele      violin martele, a second oboe and clarinet, trumpet.  The chord in short repeated
                  bursts, a rhythm that holds for a few chords: sometimes all together, sometimes
-                 thrown from one player to the next.
+                 thrown from one player to the next.  A player that keeps repeating one note
+                 goes loud, soft, loud or soft, loud, soft over the repeats (REPEAT_FADE).
 
 All four sections always play.  Within a section between one and four of its players are in at a
 time, changing every few chords, each section on its own count: --density_level 0 is one player a
@@ -37,13 +40,16 @@ END names its sixteenths of the score, --chaconne_insert_after where the copies 
 how many, and --chaconne_density a level for each copy.  The copies are made before anything is
 drawn, so each has its own chord lengths, and every section starts a new phrase with each copy.
 There may be several grounds: each --chaconne_section takes the --chaconne_* options that follow it.
+The ground's first statement can grow from the chorale as written to the full treatment:
+--complexity_factor 0 1 2 3 4 5 shares its chords out among those levels (see LEVEL_OF); the
+copies after it are at the full level.
 
     python WreckingCrew_quartet.py --chorale bwv338
     python WreckingCrew_quartet.py --chorale bwv338 --density_level 3 --tempo 108 --seed 7
     python WreckingCrew_quartet.py --chorale bwv338 --chaconne_section 0 16 --chaconne_insert_after 15 \
         --chaconne_repeats 4 --chaconne_density 0 5 2 4
 
-The ending slows down: over the last --ritard_chords sixteenths of the score (32, two bars of 4/4)
+The ending slows down: over the last --ritard_chords sixteenths of the score (5; 32 is two bars of 4/4)
 the tempo falls steadily to --ritard_to of itself (0.5), by a Csound t statement, so the notes'
 times in beats are not changed.  --ritard_chords 0 keeps the tempo to the end.
 
@@ -99,10 +105,24 @@ SECTIONS = ['percussion', 'sustained', 'bass', 'martele']
 DEFAULT_PLAYERS = list(INSTRUMENTS)
 
 # --ap: how many steps a sixteenth of the score lasts, drawn for each from one of these sets.
-HOLD_SETS = {3: [3, 6, 9, 12, 18, 21, 24], 4: [4, 6, 8, 10, 12, 14, 16], 5: [5, 10, 15, 20, 25, 30, 35]}
+HOLD_SETS = {3: [3, 6, 9, 12, 15, 18], 4: [4, 8, 12, 16, 20], 5: [5, 10, 15, 20, 25]}
 OCTAVE_STAY = (96, 224)       # a player stays in one octave for this many steps, at least and at most
 PHRASE = (3, 6, 9, 12)        # a section keeps its players and its material for one of these counts of chords
 PLAYING = [1.0, 1.5, 2.0, 2.5, 3.25, 4.0]     # players in of a section's four, by --density_level
+
+# --complexity_factor: how much is done to the chorale, 0 to 5, over the first statement of the
+# chaconne's ground.  Below a section's level it waits, except the winds, who play the chorale as it
+# is written, one voice each (PLAIN_WINDS: soprano, alto, tenor, bass), all of them in.
+#   0  the chorale as written: the winds alone
+#   1  percussion: slow arpeggios (LOW_FIGURES)
+#   2  percussion: the quick figures too (FIGURES), forwards only
+#   3  the quick figures in all four readings (FORMS); the bass section comes in
+#   4  the winds leave the written notes for swells that pass from note to note
+#   5  the martele section comes in: everything
+# Everything outside that first statement is at 5.
+FULL = 5
+LEVEL_OF = dict(slow=1, quick=2, forms=3, bass=3, swells=4, martele=5)
+PLAIN_WINDS = ['flute', 'oboe', 'clarinet', 'french_horn']
 
 # The upper hand's figures: the order in which a prelude of the Well-Tempered Clavier, Book I, takes
 # the notes of its chord, read from the opening bars of Scores/bwvNNNp.mxl and written for the four
@@ -134,6 +154,13 @@ LOW_FIGURES = {name: [(VOICE[t[0]], 0) for t in text.split()] for name, text in 
     '866':  "B A T A",                          # B flat major: wide and back
 }.items()}
 HANDS = [(1, 2), (2, 4)]      # steps to a note in the upper and the lower hand: one pair per phrase
+# Before a restart (--restart_at).  A figure that has come round to its start again with only a
+# note or two to go before everything starts again does not begin: the note before is left to
+# ring.  That is a start of fewer than SHORT_RUN notes lasting no more than SHORT_STEPS steps; a
+# martele burst pattern does not begin again with MARTELE_SHORT steps or fewer left.  No arpeggio
+# note is cut shorter than the others either: steps left over at the end of a chord go to its last
+# note, so every chord still begins with a new note.
+SHORT_RUN, SHORT_STEPS, MARTELE_SHORT = 3, 4, 2
 BASS_VOICE = [0.20, 0.20, 0.20, 0.40]         # the bass section's note: the S, A, T or B of the chord
 BASS_RHYTHMS = [[1.0], [0.5, 0.5], [0.75, 0.25], [0.5, 0.25, 0.25]]       # a chord's length divided
 # The sustained section's envelopes (ball9.csd p9), by where the note lies in its chord: one that
@@ -147,6 +174,22 @@ BURSTS = ["11100110", "11011010", "10111000", "11110000", "10011101", "11101100"
 MARTELE_MODES = ['together', 'by burst', 'by note']    # all at once; each burst, or each note, to the next player
 MARTELE_ODDS = [0.40, 0.35, 0.25]
 MARTELE_HOLD = 0.75           # a short note's length, in steps
+# The two shapes a player's loudness takes over a stretch of repeating, one drawn for each stretch.
+# --shape_depth multiplies all of it: 0.5 is half as far in dB, 0 none.
+SHAPES = ['loud, soft, loud', 'soft, loud, soft']
+# A martele player that keeps repeating one note.  Loud, soft, loud: it gets quieter as it goes,
+# REPEAT_FADE dB a step down to REPEAT_FLOOR dB below where it began, and if it has gone on for
+# REPEAT_LONG steps or more it grows again over the last third of them (REPEAT_RISE steps at least
+# and at most) and reaches REPEAT_PEAK dB above where it began on its last note.  Soft, loud, soft
+# is the same turned upside down: it begins quiet, grows to REPEAT_PEAK, and if it is long falls
+# away to REPEAT_FLOOR on its last note.  The repeating ends when the note changes, when the phrase
+# does (a new pattern), or when the player has been silent for REPEAT_GAP steps.
+REPEAT_FADE, REPEAT_FLOOR, REPEAT_LONG, REPEAT_RISE, REPEAT_PEAK, REPEAT_GAP = 0.75, 13.5, 32, (12, 32), 3.0, 24
+# An arpeggio player's figure, from where it starts to where it starts again or gives way to a new
+# one, has one of SHAPES too, a single smooth curve over the whole of it, from SWELL_PEAK dB above
+# the player's level at the loud end to SWELL_DEPTH dB below it at the soft one.  A short stretch
+# moves less: no more than SWELL_RATE dB a step, on average, from its end to its middle.
+SWELL_DEPTH, SWELL_PEAK, SWELL_RATE = 10.5, 1.5, 0.5625
 STRUCK_RING = 4               # a mallet or thumb note rings this many steps, or to the end of its chord
 PLUCKED_RING = 8              # ... a plucked string this many
 
@@ -168,8 +211,9 @@ def find_tuning(version, numpy_dir, partial):
 
 def load_piece(version, numpy_dir, partial, include_slice=None, hold_rests=False, chaconne=None):
     """-> dict(cents, midi, sounding: (4, chords) arrays; raw: each column's chord number in the score;
-    copies: the (first column, end column, density level or None) of each chaconne copy; keys;
-    path).  A column is a sixteenth of the score.  chaconne: a list of dict(section, insert_after,
+    copies: the (first column, end column, density level or None) of each chaconne copy; theme:
+    the columns of the first statement of the first --chaconne_section, or without one all of
+    them; keys; path).  A column is a sixteenth of the score.  chaconne: a list of dict(section, insert_after,
     repeats, density), one for each --chaconne_section: a section's chords are copied in after each
     of its insertion points before anything else is drawn, so each copy gets chord lengths, phrases
     and players of its own.  The copies go in among the chords of the score only, never inside
@@ -182,7 +226,7 @@ def load_piece(version, numpy_dir, partial, include_slice=None, hold_rests=False
     sounding = None if hold_rests else atu.rest_map(version)
     if sounding is None or sounding.shape != midi.shape:
         sounding = np.ones(midi.shape, bool)
-    raw = np.arange(midi.shape[1])
+    raw, n_score = np.arange(midi.shape[1]), midi.shape[1]
     if include_slice:
         keep = []
         for start, end in include_slice:
@@ -191,7 +235,7 @@ def load_piece(version, numpy_dir, partial, include_slice=None, hold_rests=False
             keep.extend(range(start, end))
         raw = np.array(sorted(set(keep)))
         cents, midi, sounding = cents[:, raw], midi[:, raw], sounding[:, raw]
-    copies = []
+    copies, theme = [], list(range(len(raw)))
     if chaconne:
         pos = {int(r): i for i, r in enumerate(raw)}
         after = {}                                        # column -> the copies that follow it
@@ -217,18 +261,21 @@ def load_piece(version, numpy_dir, partial, include_slice=None, hold_rests=False
             print(f'chaconne: chords {s} to {e} copied in {g["repeats"]} time{"s" if g["repeats"] > 1 else ""} after '
                   + ', '.join(str(x) for x in sorted(g['insert_after']))
                   + (' at density ' + ' '.join(str(levels[i % len(levels)]) for i in range(n_copies)) if g['density'] else ''))
-        order = []
+        order, place = [], {}
         for i in range(len(raw)):
+            place[i] = len(order)
             order.append(i)
             for cols, level in after.get(i, []):
                 copies.append((len(order), len(order) + len(cols), level))
                 order.extend(cols)
+        s, e = chaconne[0]['section']                     # the ground's first statement, in the piece as it now is
+        theme = [place[pos[r]] for r in range(s, e) if r in pos]
         cents, midi, sounding, raw = cents[:, order], midi[:, order], sounding[:, order], raw[order]
         print('chaconne: copies at ' + ', '.join(f'{a}-{b}' for a, b, _ in copies))
     print(f'{version}: {midi.shape[1]} sixteenths from {path}; key {keys[root]} {mode}; '
           f'{int((~sounding).sum())} resting cells')
     return dict(cents=cents, midi=midi.astype(int), sounding=sounding.astype(bool), raw=raw, copies=copies,
-                keys=keys, path=path)
+                theme=theme, n_score=n_score, keys=keys, path=path)
 
 
 class ChaconneOption(argparse.Action):
@@ -308,10 +355,11 @@ def density_curve(n_steps, level, rng):
     return np.interp(np.arange(n_steps), np.linspace(0, n_steps - 1, points), values)
 
 
-def phrases(n_cols, rng, copies=()):
+def phrases(n_cols, rng, copies=(), breaks=()):
     """The chords in phrases, each one of the PHRASE lengths: [(first chord, end chord)].  A new
-    phrase begins with every chaconne copy and after the last of them."""
-    edges = sorted({0, n_cols} | {x for span in copies for x in span[:2]})
+    phrase begins with every chaconne copy, after the last of them, and at each of breaks (where
+    the complexity changes)."""
+    edges = sorted({0, n_cols} | {x for span in copies for x in span[:2]} | set(breaks))
     out = []
     for c, stop in zip(edges[:-1], edges[1:]):
         while c < stop:
@@ -321,6 +369,30 @@ def phrases(n_cols, rng, copies=()):
             out.append((c, e))
             c = e
     return out
+
+
+def score_boundaries(version):
+    """-> the chords (sixteenths of the score) that begin a phrase and those that begin a measure,
+    and how many chords the score has, as rondo_plan.py finds them: a phrase ends where the soprano
+    has a fermata."""
+    import music21 as m21
+    import rondo_plan as rp
+    score = atu.parse_score(atu.score_name(version))
+    rows = atu.score_rows(score)
+    first = min(a for spans, _ in rows for a, _, _ in spans)
+    n = max(b for spans, _ in rows for _, b, _ in spans) - first
+    soprano = score.parts[0]
+    measures = {rp.slot(m.getOffsetInHierarchy(soprano)) - first for m in soprano.getElementsByClass(m21.stream.Measure)}
+    ends = {rp.slot(x.getOffsetInHierarchy(soprano) + x.duration.quarterLength) - first
+            for x in soprano.recurse().notes if rp.has_fermata(x)}
+    return sorted({0} | {e for e in ends if 0 < e < n}), sorted({0} | {m for m in measures if 0 < m < n}), n
+
+
+def runs_of(piece, c0, c1):
+    """The chords c0 to c1 of a phrase, cut where the figures start again (--restart_at):
+    [(first chord, end chord)]."""
+    cuts = [c0] + [c for c in range(c0 + 1, c1) if piece['restart'][c]] + [c1]
+    return list(zip(cuts[:-1], cuts[1:]))
 
 
 def who_plays(names, spans, col_start, dens, rng):
@@ -347,36 +419,73 @@ def who_plays(names, spans, col_start, dens, rng):
 # ----------------------------------------------------------------------------------------------
 def percussion_section(piece, names, spans, playing, octave, rng):
     """Arpeggios in two hands.  The upper hand has one of FIGURES, read in one of FORMS, the lower
-    one of LOW_FIGURES at half the speed; both start again with every chord.  Who has which hand,
-    the figures, the reading and the speed change with every phrase."""
+    one of LOW_FIGURES at half the speed.  A figure goes round and round through the changes of
+    chord, each note taking the chord of its moment, and starts again only at a restart (runs_of)
+    and with a new phrase; it does not start again just before one (SHORT_RUN): the last note
+    rings instead.  Who has which hand, the figures, the reading and the speed change with every
+    phrase."""
     col = piece['col_start']
     notes = {p: [] for p in names}
     upper_name = lower_name = None
+    shaped = []                                           # (shape, steps, dB moved) of every figure's run
     for k, ((c0, c1), active) in enumerate(zip(spans, playing)):
         upper_name = str(rng.choice([x for x in sorted(FIGURES) if x != upper_name]))
         lower_name = str(rng.choice([x for x in sorted(LOW_FIGURES) if x != lower_name]))
-        upper = read_figure(FIGURES[upper_name], FORMS[int(rng.integers(len(FORMS)))])
+        form = FORMS[int(rng.integers(len(FORMS)))]
+        level = int(piece['complexity'][c0])
+        upper = read_figure(FIGURES[upper_name], form if level >= LEVEL_OF['forms'] else 'forwards')
         pulses = HANDS[int(rng.integers(len(HANDS)))]
         order = [active[j] for j in rng.permutation(len(active))]
-        top = order[:(len(order) + 1) // 2]
-        for p in order:
+        top = order[:(len(order) + 1) // 2] if level >= LEVEL_OF['quick'] else []
+        for p in order if level >= LEVEL_OF['slow'] else []:
             hand = 0 if p in top else 1
             figure, pulse = (upper, LOW_FIGURES[lower_name])[hand], pulses[hand]
             spec = INSTRUMENTS[p]
             ring = STRUCK_RING if p in ('marimba', 'finger_piano') else PLUCKED_RING
-            for c in range(c0, c1):
-                a, b = int(col[c]), int(col[c + 1])
-                for j, pos in enumerate(range(a, b, pulse)):
+            for r0, r1 in runs_of(piece, c0, c1):         # the figure goes round from here to the next restart
+                seq = []                                  # (start, end, its chord's first step and end)
+                for c in range(r0, r1):
+                    a, b = int(col[c]), int(col[c + 1])
+                    count = max(1, (b - a) // pulse)      # steps left over go to the chord's last note
+                    seq.extend((a + i * pulse, b if i == count - 1 else a + (i + 1) * pulse, a, b) for i in range(count))
+                whole, extra = divmod(len(seq), len(figure))
+                if whole and 0 < extra < SHORT_RUN and extra * pulse <= SHORT_STEPS:
+                    del seq[-extra:]                      # no new start so near the restart
+                    seq[-1] = (seq[-1][0], seq[-1][3]) + seq[-1][2:]
+                made = []
+                for j, (pos, end, a, b) in enumerate(seq):
                     v, up = figure[j % len(figure)]
                     pitch = voice_pitch(piece, v, a, octave[p][a], spec)
                     if pitch is None:
                         continue
                     if up and pitch + 1200.0 < 1200.0 * (max(spec['octaves']) + 1 + CSD_OCTAVE_OFFSET):
                         pitch += 1200.0
-                    dur = float(min(pulse, b - pos))
-                    notes[p].append(dict(start=float(pos), dur=dur, ring=float(min(max(dur, ring), b - pos)),
-                                         pitch=pitch, accent=int(j == 0), env=1, phrase=k))
+                    dur = float(end - pos)
+                    made.append(dict(start=float(pos), dur=dur, ring=float(min(max(dur, ring), b - pos)),
+                                     pitch=pitch, accent=int(j % len(figure) == 0), env=1, phrase=k))
+                notes[p].extend(made)
+                shaped.append(swell(made, int(piece['shapes'].integers(len(SHAPES)))))
+    shaped = [(x[0], x[1], x[2] * piece['shape_depth']) for x in shaped if x]
+    if shaped:
+        print(f'  percussion: {len(shaped)} figure runs shaped, {np.median([x[1] for x in shaped]) / 4:.1f} beats long at the median, '
+              f'moving {np.median([x[2] for x in shaped]):.1f} dB at the median, {max(x[2] for x in shaped):.1f} at most; '
+              + ', '.join(f'{sum(x[0] == j for x in shaped)} {name}' for j, name in enumerate(SHAPES)))
     return notes
+
+
+def swell(run, shape):
+    """Give the notes of one player's run of a figure their gain (dB): one of SHAPES over the whole
+    run, see SWELL_DEPTH.  -> (shape, the run's length in steps, the dB it moves), or None for a
+    run too short to shape."""
+    length = run[-1]['start'] - run[0]['start'] if len(run) >= 3 else 0.0
+    if length <= 0.0:
+        return None
+    span = min(SWELL_DEPTH + SWELL_PEAK, SWELL_RATE * length / 2.0)
+    loud = SWELL_PEAK * span / (SWELL_DEPTH + SWELL_PEAK)             # the loud end; the soft one is span below it
+    for n in run:
+        middle = (1.0 - np.cos(2.0 * np.pi * (n['start'] - run[0]['start']) / length)) / 2.0     # 0 at both ends, 1 half way
+        n['gain'] = float(loud - span * (middle if shape == 0 else 1.0 - middle))
+    return shape, length, span
 
 
 def sustained_section(piece, names, spans, playing, octave, rng, tempo):
@@ -384,12 +493,42 @@ def sustained_section(piece, names, spans, playing, octave, rng, tempo):
     and a fade each (ENV_SWELL), SWELL_STEPS long, the players' rows staggered so that one is at its
     loudest where another is changing note; and each new note is the note of the chord the others
     are covering least just then, so the pitches pass from player to player.  A note that begins a
-    harmony sounds at once and one that ends it sounds to the end, so the chords join."""
+    harmony sounds at once and one that ends it sounds to the end, so the chords join.  Where the
+    complexity is below that, the chorale as written: each player has one voice (PLAIN_WINDS), at
+    the pitch the score gives it, held for as long as the note lasts there."""
     col, same = piece['col_start'], piece['same_next']
     step_seconds = TPQ * 60.0 / tempo
     notes = {p: [] for p in names}
     last_env, last_tone = {p: 0 for p in names}, {p: None for p in names}
+    plain = [p for p in PLAIN_WINDS if p in names] + [p for p in names if p not in PLAIN_WINDS]
+    part = dict(zip(plain, {1: [0], 2: [0, 3], 3: [0, 1, 3], 4: [0, 1, 2, 3]}[len(plain)]))
+    held = {p: 0 for p in names}                          # the chord a player's written note lasts to
+    comp = piece['complexity']
     for k, ((c0, c1), active) in enumerate(zip(spans, playing)):
+        if comp[c0] < LEVEL_OF['swells']:                 # the chorale as written: each voice held as long as its note lasts
+            for p in plain:
+                v, spec, c = part[p], INSTRUMENTS[p], max(c0, held[p])
+                while c < c1:
+                    a = int(col[c])
+                    e = c + 1
+                    if not piece['sounding'][v, a]:
+                        c = e
+                        continue
+                    while (e < len(col) - 1 and comp[e] < LEVEL_OF['swells'] and piece['sounding'][v, col[e]]
+                           and piece['midi'][v, col[e]] == piece['midi'][v, a]
+                           and abs(piece['cents'][v, col[e]] - piece['cents'][v, a]) < 0.005):
+                        e += 1
+                    b = int(col[e])
+                    tone = float(piece['cents'][v, a])
+                    pitch = tone + 1200.0 * round((100.0 * piece['midi'][v, a] - tone) / 1200.0)
+                    while pitch < 1200.0 * (min(spec['octaves']) + CSD_OCTAVE_OFFSET) - 0.005:
+                        pitch += 1200.0
+                    while pitch >= 1200.0 * (max(spec['octaves']) + 1 + CSD_OCTAVE_OFFSET) - 0.005:
+                        pitch -= 1200.0
+                    notes[p].append(dict(start=float(a), dur=float(b - a), pitch=pitch, accent=0,
+                                         env=1 if (b - a) * step_seconds < 0.5 else 5, phrase=k))
+                    c = held[p] = e
+            continue
         c = c0
         while c < c1:
             e = c + 1
@@ -434,7 +573,7 @@ def bass_section(piece, names, spans, playing, octave, rng, tempo):
     rhythm = None
     for k, ((c0, c1), active) in enumerate(zip(spans, playing)):
         rhythm = BASS_RHYTHMS[int(rng.choice([j for j in range(len(BASS_RHYTHMS)) if BASS_RHYTHMS[j] != rhythm]))]
-        for c in range(c0, c1):
+        for c in range(c0, c1) if piece['complexity'][c0] >= LEVEL_OF['bass'] else []:
             a, b = int(col[c]), int(col[c + 1])
             cuts = [a] + [int(round(a + x * (b - a))) for x in np.cumsum(rhythm)[:-1]] + [b]
             for p in active:
@@ -450,9 +589,12 @@ def bass_section(piece, names, spans, playing, octave, rng, tempo):
 
 
 def martele_section(piece, names, spans, playing, octave, rng):
-    """The chord in short repeated bursts.  A phrase has one of BURSTS, begun again with every
-    chord, and one of MARTELE_MODES: all the players in on every note, each on its own note of the
-    chord; or each burst, or each note, thrown to the next player."""
+    """The chord in short repeated bursts.  A phrase has one of BURSTS, which goes round through
+    the changes of chord and begins again only at a restart (runs_of; but not with only
+    MARTELE_SHORT steps left before the next), and one of MARTELE_MODES: all the
+    players in on every note, each on its own note of the chord; or each burst, or each note, thrown
+    to the next player.  A player repeating one note fades, and grows again if it goes on long
+    (fade_repeats)."""
     col = piece['col_start']
     notes = {p: [] for p in names}
     cell = None
@@ -463,10 +605,17 @@ def martele_section(piece, names, spans, playing, octave, rng):
         turn = int(rng.integers(4))                       # which player has which note of the chord
         voice = {p: spread[len(active)][(j + turn) % len(active)] for j, p in enumerate(active)}
         who = 0
-        for c in range(c0, c1):
-            a, b = int(col[c]), int(col[c + 1])
-            for pos in range(a, b):
-                j = (pos - a) % len(cell)
+        for r0, r1 in runs_of(piece, c0, c1) if piece['complexity'][c0] >= LEVEL_OF['martele'] else []:
+            start, stop = int(col[r0]), int(col[r1])
+            full, extra = divmod(stop - start, len(cell))
+            if full and extra <= MARTELE_SHORT:
+                stop -= extra                             # no new start so near the restart
+            c = r0
+            for pos in range(start, stop):
+                while pos >= col[c + 1]:
+                    c += 1
+                a = int(col[c])
+                j = (pos - start) % len(cell)
                 if cell[j] != '1':
                     continue
                 first = j == 0 or cell[j - 1] != '1'          # the first note of a burst
@@ -477,7 +626,47 @@ def martele_section(piece, names, spans, playing, octave, rng):
                     if pitch is not None:
                         notes[p].append(dict(start=float(pos), dur=1.0, hold=MARTELE_HOLD, pitch=pitch,
                                              accent=int(first), env=1, phrase=k))
+    shaped = [x for p in names for x in fade_repeats(notes[p], piece['shapes'])]
+    if shaped:
+        lengths = [x[1] for x in shaped]
+        print(f'  martele: {len(shaped)} runs of one repeated note, {np.median(lengths) / 4:.1f} beats long at the median, '
+              f'{max(lengths) / 4:.1f} at most; {sum(x >= REPEAT_LONG for x in lengths)} long enough for all three parts of the shape; '
+              + ', '.join(f'{sum(x[0] == j for x in shaped)} {name}' for j, name in enumerate(SHAPES)))
     return notes
+
+
+def fade_repeats(notes, rng):
+    """Give a player's notes their gain (dB) where one note is repeated, one of SHAPES drawn for
+    each run: see REPEAT_FADE.  -> (shape, length in steps) of the runs of three notes or more."""
+    notes.sort(key=lambda n: n['start'])
+    runs, run = [], []
+    for n in notes + [None]:
+        if run and (n is None or abs(n['pitch'] - run[-1]['pitch']) > 30.0 or n['phrase'] != run[-1]['phrase']
+                    or n['start'] - run[-1]['start'] > REPEAT_GAP):
+            runs.append(run)
+            run = []
+        if n is not None:
+            run.append(n)
+    shaped = []
+    for run in runs:
+        if len(run) < 3:
+            continue
+        t0, length = run[0]['start'], run[-1]['start'] - run[0]['start']
+        shape = int(rng.integers(len(SHAPES)))
+        shaped.append((shape, length))
+        rise = float(np.clip(length / 3.0, *REPEAT_RISE)) if length >= REPEAT_LONG else 0.0
+        low = -min(REPEAT_FLOOR, REPEAT_FADE * (length - rise))       # where the fade has got to when the rise begins
+        for n in run:
+            t = n['start'] - t0
+            if rise and t > length - rise:
+                n['gain'] = low + (REPEAT_PEAK - low) * (t - (length - rise)) / rise
+            else:
+                n['gain'] = -min(REPEAT_FLOOR, REPEAT_FADE * t)
+        if shape == 1:                                    # upside down, between the same loudest and softest
+            both = max(n['gain'] for n in run) + min(n['gain'] for n in run)
+            for n in run:
+                n['gain'] = both - n['gain']
+    return shaped
 
 
 # ----------------------------------------------------------------------------------------------
@@ -501,11 +690,12 @@ def to_rows(player, notes, piece, tempo, loud, scale, voice_time, rng, rubato_ms
         hold = n.get('hold', n.get('ring', n['dur'])) * TPQ
         if spec.get('mono') and 'hold' not in n:          # one note at a time: clear of the next one's onset
             hold = n['dur'] * TPQ - (rubato_ms + 4.0) / 1000.0 * tempo / 60.0
-        level = float(loud[n['phrase']])
+        level = float(loud[n['phrase']]) * 10.0 ** (n.get('gain', 0.0) * piece['shape_depth'] / 20.0)        # ball9.csd: p15 multiplies the amplitude
         rows.append([1, n['start'] * TPQ + late[whole], max(hold, 0.05),
-                     int(np.clip(spec['vel'] + 2 * n['accent'] + round(4 * (level - 0.85)) + rng.integers(-1, 2), 50, 90)),
+                     int(np.clip(spec['vel'] + 2 * n['accent'] + round(4 * (float(loud[n['phrase']]) - 0.85))
+                                 + rng.integers(-1, 2), 50, 90)),
                      round(cents, 2), octave, vt['csound_voice'], spec['pan'], n['env'], 0, 0,
-                     n['env'], 0, 0, round(max(0.5, (spec['vol'] + vt['volume_factor']) * level * scale), 3),
+                     n['env'], 0, 0, round(max(0.5 * level, (spec['vol'] + vt['volume_factor']) * level * scale), 3),
                      int(piece['raw_of_step'][min(whole, len(piece['raw_of_step']) - 1)])])
     return rows
 
@@ -567,6 +757,37 @@ def quartet(version, args, rng):
             if level is not None:
                 dens[piece['col_start'][c0]:piece['col_start'][c1]] = level
         tag += 'c' + ''.join('x' if level is None else str(level) for *_, level in piece['copies'])
+    comp = np.full(n_cols, FULL)
+    if args.complexity_factor:                            # the ground's first statement, shared out among the levels
+        theme, levels = piece['theme'], args.complexity_factor
+        if len(levels) > len(theme):
+            raise SystemExit(f'--complexity_factor gives {len(levels)} levels for a first statement of {len(theme)} chords')
+        for j, c in enumerate(theme):
+            comp[c] = levels[j * len(levels) // len(theme)]
+        tag += 'k' + ''.join(str(x) for x in levels)
+        runs = [c for c in theme if c == theme[0] or comp[c] != comp[c - 1] or c - 1 not in theme]
+        print('complexity: ' + ', '.join(f'{comp[c]} from chord {c}' for c in runs)
+              + f'; {FULL} after chord {theme[-1]}' + ('' if theme[0] == 0 else f' and before chord {theme[0]}'))
+    piece['complexity'] = comp
+    piece['shape_depth'] = args.shape_depth
+    piece['shapes'] = rng.spawn(1)[0]                     # the loudness shapes have their own draws: the notes stay as they were
+    raw = piece['raw']
+    joins = [c for c in range(1, n_cols) if raw[c] != raw[c - 1] + 1]            # where the score is spliced
+    if args.restart_at == 'chord':
+        starts, restart = [], np.ones(n_cols, bool)
+    else:
+        by_phrase, by_measure, n_score = score_boundaries(version)
+        if n_score != piece['n_score']:
+            raise SystemExit(f'{version}: the score has {n_score} sixteenths and the tuning {piece["n_score"]}: '
+                             f'--restart_at chord does without the score')
+        starts = by_phrase if args.restart_at == 'phrase' else by_measure
+        restart = np.isin(raw, starts)
+        restart[[0] + joins] = True
+    piece['restart'] = restart
+    if starts:
+        print(f'restarts: the figures go through the chord changes and start again at each {args.restart_at} of the score '
+              f'(chords {" ".join(str(x) for x in starts)}) and at each splice: {int(restart.sum())} places in {n_cols} chords')
+    breaks = [c for c in range(1, n_cols) if comp[c] != comp[c - 1]]
     print(f'{n_cols} chords, each ' + ', '.join(str(x) for x in HOLD_SETS[ap][:-1]) + f' or {HOLD_SETS[ap][-1]} steps (ap{ap}): {n_steps} steps; tempo {tempo}, density '
           + (tag if tag[0] != 'v' else 'varying: ' + ' '.join(f'{x:.1f}' for x in dens[::max(1, n_steps // 8)])))
 
@@ -577,7 +798,7 @@ def quartet(version, args, rng):
         names = [p for p in args.players if INSTRUMENTS[p]['section'] == section]
         if not names:
             continue
-        spans = phrases(n_cols, rng, piece['copies'])
+        spans = phrases(n_cols, rng, piece['copies'], breaks)
         playing = who_plays(names, spans, piece['col_start'], dens, rng)
         octave = {p: octave_plan(INSTRUMENTS[p], piece['col_start'], rng) for p in names}
         if section == 'percussion':
@@ -649,16 +870,30 @@ def main(argv=None):
                          + ', '.join(f'{k} ({v["section"]})' for k, v in INSTRUMENTS.items()))
     ap.add_argument('--density_level', type=int, default=None,
                     help='0 (one player in each section) to 5 (all four); default: it wanders slowly over the piece')
+    ap.add_argument('--complexity_factor', '--complexity-factor', nargs='+', type=int, choices=range(6), metavar='LEVEL',
+                    help='how much is done to the chorale over the first statement of the chaconne section (the first '
+                         '--chaconne_section, before its copies; without one, the whole piece), e.g. '
+                         '--complexity_factor 0 1 2 3 4 5: its chords are shared out among these levels in order.  '
+                         '0: the chorale as written, winds alone; 1: slow arpeggios; 2: quick figures too; 3: the '
+                         'figures in all four readings and the bass section; 4: the winds swell from note to note; '
+                         '5: the martele section, everything.  The copies and the rest of the piece are at 5 (default: 5 all through)')
+    ap.add_argument('--restart_at', '--restart-at', choices=['phrase', 'measure', 'chord'], default='phrase',
+                    help='where the arpeggio figures and the martele bursts start again from their first note.  phrase: '
+                         'at each phrase of the chorale (after a fermata in the soprano), running straight through the '
+                         'changes of chord between; measure: at each bar line; chord: with every chord, as they used to')
     ap.add_argument('--ap', type=int, default=None, choices=sorted(HOLD_SETS),
                     help='how long the chords last: each sixteenth of the score is held for a number of sixteenths drawn from '
                          + '; '.join(f'{k}: {", ".join(str(x) for x in v)}' for k, v in sorted(HOLD_SETS.items()))
                          + ' (default: one of the sets, drawn at random)')
     ap.add_argument('--tempo', type=int, default=0, help='quarter notes a minute (0: drawn from 100 to 120)')
     ap.add_argument('--speed', type=float, default=1.0, help='multiply the drawn tempo')
-    ap.add_argument('--ritard_chords', type=int, default=32, metavar='N',
-                    help='the ending slows down over the last N sixteenths of the score (32: two bars of 4/4); 0: no slowing')
+    ap.add_argument('--ritard_chords', type=int, default=5, metavar='N',
+                    help='the ending slows down over the last N sixteenths of the score (32 is two bars of 4/4); 0: no slowing (default: %(default)s)')
     ap.add_argument('--ritard_to', type=float, default=0.5, metavar='X',
                     help='the tempo at the end of the last chord, as a part of the tempo of the piece')
+    ap.add_argument('--shape_depth', type=float, default=1.0, metavar='X',
+                    help='how far the loudness shapes of the arpeggios and the martele repeats move (SHAPES): 1 as set at '
+                         'the top of the program, 0.5 half as many dB, 0 not at all, 1.5 half as much again (default: %(default)s)')
     ap.add_argument('--seed', type=int, default=None, help='make the same piece again (default: a new one each run; the seed is printed)')
     ap.add_argument('--rubato_ms', type=float, default=8.0, help='each onset up to this many ms late')
     ap.add_argument('--include_slice', nargs=2, type=int, metavar=('START', 'END'), action='append',

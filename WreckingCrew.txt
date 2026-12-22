@@ -28032,7 +28032,7 @@ ________________________
                   2      32 64              2-3          63
                   6     160 192             10-11 
       Code to play the piece:
-            python WreckingCrew_quartet.py --chorale bwv337 --ap 3 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 4 --chaconne_density 1 3 2 4  --include_slice 0 32 --include_slice 160 192
+            python WreckingCrew_quartet.py --chorale bwv337 --ap 3 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 1 3 4  --include_slice 0 32 --include_slice 160 192
       That one sounds pretty good. First time I've felt that. A little to much Philip Glassian
       Suggestions for 341:
                   phrase   rondo_section   measures     --rondo_insert_*_after
@@ -28040,7 +28040,7 @@ ________________________
                   2      16 44              1-3          43
                   5     112 144             7-9         
       You can have two different chaconne_section values
-            python WreckingCrew_quartet.py --chorale bwv341 --ap 4 --chaconne_section 0 16 --chaconne_insert_after 15 --chaconne_repeats 4 --chaconne_density 0 3 2 5  --chaconne_section 16 44 --chaconne_insert_after 43 --include_slice 0 44 --include_slice 112 144
+            python WreckingCrew_quartet.py --chorale bwv341 --ap 4 --chaconne_section 0 16 --chaconne_insert_after 15 --chaconne_repeats 3 --chaconne_density 0 3 5  --chaconne_section 16 44 --chaconne_insert_after 43 --include_slice 0 44 --include_slice 112 144
 
       I'd like a ritardando at the end. Claude coded it up with the tempo statement in csound. 
       Two options control it, and it is on by default:
@@ -28051,7 +28051,7 @@ ________________________
 
       It is a long, gentle ritard. Each sixteenth of the score lasts 4 to 16 steps at --ap 4, so two bars is over a minute. If that sounds like drifting more than arriving, try --ritard_chords 8 or 16 for a later, steeper slowdown, or a lower --ritard_to.
       Too long.
-            python WreckingCrew_quartet.py --chorale bwv341 --ap 4 --chaconne_section 0 16 --chaconne_insert_after 15 --chaconne_repeats 4 --chaconne_density 0 3 2 5  --chaconne_section 16 44 --chaconne_insert_after 43 --include_slice 0 44 --include_slice 112 144  --ritard_chords 5 # was 16
+            python WreckingCrew_quartet.py --chorale bwv341 --ap 4 --chaconne_section 0 16 --chaconne_insert_after 15 --chaconne_repeats 3 --chaconne_density 0 3 5  --chaconne_section 16 44 --chaconne_insert_after 43 --include_slice 0 44 --include_slice 112 144  --ritard_chords 5 # was 16
       Try 339.
             python rondo_plan.py bwv339 bwv336
             phrase   --rondo_section_*   measures     --rondo_insert_*_after
@@ -28060,10 +28060,78 @@ ________________________
                   3      76 116             5-7          115
                   4     116 156             7-9          155
                   5     156 204             10-12      
-            python WreckingCrew_quartet.py --chorale bwv339 --ap 5 --chaconne_section 0 16 --chaconne_insert_after 15 --chaconne_repeats 4 --chaconne_density 0 3 2 5  --chaconne_section 16 44 --chaconne_insert_after 43 --include_slice 0 44 --include_slice 112 144  --ritard_chords 5
+            python WreckingCrew_quartet.py --chorale bwv339 --ap 5 --chaconne_section 0 36 --chaconne_insert_after 35 --chaconne_repeats 3 --chaconne_density 2 0 4  --include_slice 0 36 --include_slice 156 204  --ritard_chords 5
       Then 336
             phrase   --rondo_section_*   measures     --rondo_insert_*_after
                   1       0 32              (0)-2        31
                   2      32 64              2-4          63
                   3      64 96              (4)-6        95
                   4      96 128             6-8       
+            python WreckingCrew_quartet.py --chorale bwv336 --ap 3 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 1 5 4 --include_slice 0 32 --include_slice 96 128  --ritard_chords 5
+      Then 331, 334 moving towards the middle. Need a way to make these shorter and with fewer missed beats. Reduce the --chaconne_repeats from 4 to 3 does the trick. 
+      
+
+      ____________
+      The abrupt chord change ending a pattern needs some remediation. Claude suggests just holding the last note if there isn't time to start a new pattern, and has implemented that idea. But he also thought of this:
+
+      If the short held notes sound like hiccups to you, the other remedy is to let the figures run straight through the chord changes without restarting, so only the pitches change. That removes the stubs completely but loses the restart that marks each new chord.
+
+      I actually thought I told him to do that, but I do like the way it works now, except for the hiccups. Reduce the duration of the retardando from 5 to 4.
+
+__________________________________
+12/21/26 Four big ideas for the Quartet Chicone 
+      I’d like to be able to control a complexity factor such that it starts out with zero meaning just play the notes that are in the chorale and then complexity_factor 1 starts some arpeggios then complexity_factor 2 adds some more until 5 is the complete and thorough modification of the piece.
+
+      Claude implemented the first idea:
+            python WreckingCrew_quartet.py --chorale bwv336 --ap 3 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --complexity_factor 0 1 2 3 4 5
+
+      Another idea: let the figures run straight through the chord changes without restarting, so only the pitches change. Resync at the boundaries of a phrase as defined in this:
+            python rondo_plan.py bwv339 bwv336
+            phrase   --rondo_section_*   measures     --rondo_insert_*_after
+                  1       0 36              0-2          35
+                  2      36 76              2-4          75
+                  3      76 116             5-7          115
+                  4     116 156             7-9          155
+                  5     156 204             10-12      
+
+      CLaude on the implementation - How it behaves:
+
+      Arpeggios: a figure keeps going round through each change of chord, each note taking the chord of its moment. Every chord still begins with a new note.
+      Martelé: the burst pattern runs through the chord changes the same way, so a burst can change pitch partway through.
+      Restarts: every player starts its cycle again at each phrase of the chorale (after a soprano fermata, as rondo_plan.py finds them), and at each splice: the start of a chaconne copy or a join between slices. A section also starts afresh when it changes figure, as before.
+      The hiccup rule now applies only before a restart: a figure does not begin again with just a note or two left.
+      --restart_at switches the boundary:
+
+      Value	            Figures start again
+      phrase (default)	at each phrase of the chorale
+      measure	      at each bar line
+      chord	
+      with every chord  as before
+
+      On bwv339 the phrase starts come out as chords 0, 36, 76, 116 and 156, the same as your rondo_plan.py listing. That is 5 restarts in 204 chords, against 13 with measure.
+
+      Tuning: all three modes on bwv339 have no notes off the tuning.
+      Old behaviour: --restart_at chord gives the same notes and times as the previous version. The one difference is 101 notes with a slightly different accent, because the first note of each statement of a figure is now accented, where before it was the first note of each chord.
+      With the chaconne: your two-section bwv341 command with --complexity_factor 0 1 2 3 4 5 runs. Its phrase starts are 0, 16, 44, 92 and 112, so both of your chaconne sections begin on phrase boundaries.
+      With --complexity_factor, each change of level starts a new figure, so the cycles restart there too. A theme of 16 chords over six levels restarts every two or three chords and will not show the run-through much; the copies after it will.
+
+      I asked him to modulate the volume on the arpeggios and martele, and Claude implemented a single control: --shape_depth X multiplies the whole swing, arpeggios and martelé together.
+
+      Latest command line:
+            python WreckingCrew_quartet.py --chorale bwv336 --ap 4 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --complexity_factor 0 2 1 4 3 5 --include_slice 0 32 --include_slice 96 128 # 4:53
+      
+      I asked to have the --ritard_chords 5 as the default instead of --ritard_chords 32. The previous default was just too long. 
+      I forgot to include the include_slice values, so it used the entire chorale. That's why with --chaconne_repeats 3 it was 6:18 in length. Oops. 
+      ___________________
+      Next steps:
+      And another. More unison between bass and other instruments.
+
+      And another: What if we carve out one of the 4 instruments in each section to be the soloist, like the Brandenberg Concertos. The hang up might be finding a way to create a solo part out of the arpeggios. No scales are available. 
+
+      We may want to later have the reverse during the ritardando: 5 4 3 2 1 0
+
+      __________________
+      bwv337 
+            python WreckingCrew_quartet.py --chorale bwv337 --ap 3 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 1 3 4 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 160 192
+
+            python WreckingCrew_quartet.py --chorale bwv341 --ap 4 --chaconne_section 0 16 --chaconne_insert_after 15 --chaconne_repeats 3 --chaconne_density 0 3 5  --chaconne_section 16 44 --chaconne_insert_after 43 --include_slice 0 44 --include_slice 112 144 --complexity_factor 0 2 1 4 3 5
