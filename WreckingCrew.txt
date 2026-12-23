@@ -28069,8 +28069,6 @@ ________________________
                   4      96 128             6-8       
             python WreckingCrew_quartet.py --chorale bwv336 --ap 3 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 1 5 4 --include_slice 0 32 --include_slice 96 128  --ritard_chords 5
       Then 331, 334 moving towards the middle. Need a way to make these shorter and with fewer missed beats. Reduce the --chaconne_repeats from 4 to 3 does the trick. 
-      
-
       ____________
       The abrupt chord change ending a pattern needs some remediation. Claude suggests just holding the last note if there isn't time to start a new pattern, and has implemented that idea. But he also thought of this:
 
