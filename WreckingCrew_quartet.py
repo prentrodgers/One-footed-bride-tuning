@@ -24,7 +24,8 @@ and everyone is always on the chord of that moment.  The four sections each do o
     martele      violin martele, a second oboe and clarinet, trumpet.  The chord in short repeated
                  bursts, a rhythm that holds for a few chords: sometimes all together, sometimes
                  thrown from one player to the next.  A player that keeps repeating one note
-                 goes loud, soft, loud or soft, loud, soft over the repeats (REPEAT_FADE).
+                 goes loud, soft, loud or soft, loud, soft over the repeats, or makes a
+                 crescendo or a decrescendo of them (MARTELE_SHAPES).
 
 All four sections always play.  Within a section between one and four of its players are in at a
 time, changing every few chords, each section on its own count: --density_level 0 is one player a
@@ -92,7 +93,7 @@ INSTRUMENTS = {
     'clarinet':          dict(voice='clar1', section='sustained', octaves=(3, 4, 5), pan=4,  vol=6.0, vel=66, mono=True),
     'oboe':              dict(voice='oboe1', section='sustained', octaves=(3, 4, 5), pan=10, vol=5.5, vel=66, mono=True),
     'french_horn':       dict(voice='frnh1', section='sustained', octaves=(2, 3, 4), pan=12, vol=5.5, vel=66, mono=True),
-    'bass_finger_piano': dict(voice='bfin1', section='bass',      octaves=(1, 2, 3), pan=9,  vol=7.0, vel=73),
+    'bass_finger_piano': dict(voice='bfin1', section='bass',      octaves=(0, 1, 2), pan=9,  vol=7.0, vel=73),
     'tuba':              dict(voice='tuba1', section='bass',      octaves=(1, 2, 3), pan=5,  vol=5.0, vel=68, mono=True),
     'bassoon':           dict(voice='basn1', section='bass',      octaves=(1, 2, 3), pan=3,  vol=6.0, vel=68, mono=True),
     'double_bass':       dict(voice='dbas1', section='bass',      octaves=(1, 2, 3), pan=15, vol=7.0, vel=73),
@@ -105,7 +106,7 @@ SECTIONS = ['percussion', 'sustained', 'bass', 'martele']
 DEFAULT_PLAYERS = list(INSTRUMENTS)
 
 # --ap: how many steps a sixteenth of the score lasts, drawn for each from one of these sets.
-HOLD_SETS = {3: [3, 6, 9, 12, 15, 18], 4: [4, 8, 12, 16, 20], 5: [5, 10, 15, 20, 25]}
+HOLD_SETS = {3: [3, 6, 9, 12, 15, 18], 4: [4, 8, 12, 16, 20], 5: [5, 10, 15, 20, 25], 6: [6, 12, 18, 24, 30]}
 OCTAVE_STAY = (96, 224)       # a player stays in one octave for this many steps, at least and at most
 PHRASE = (3, 6, 9, 12)        # a section keeps its players and its material for one of these counts of chords
 PLAYING = [1.0, 1.5, 2.0, 2.5, 3.25, 4.0]     # players in of a section's four, by --density_level
@@ -174,16 +175,21 @@ BURSTS = ["11100110", "11011010", "10111000", "11110000", "10011101", "11101100"
 MARTELE_MODES = ['together', 'by burst', 'by note']    # all at once; each burst, or each note, to the next player
 MARTELE_ODDS = [0.40, 0.35, 0.25]
 MARTELE_HOLD = 0.75           # a short note's length, in steps
-# The two shapes a player's loudness takes over a stretch of repeating, one drawn for each stretch.
+# The shapes a player's loudness takes over a stretch of repeating, one drawn for each stretch: two
+# for the arpeggios, and those and two more for the martele section.
 # --shape_depth multiplies all of it: 0.5 is half as far in dB, 0 none.
 SHAPES = ['loud, soft, loud', 'soft, loud, soft']
+MARTELE_SHAPES = SHAPES + ['crescendo', 'decrescendo']
 # A martele player that keeps repeating one note.  Loud, soft, loud: it gets quieter as it goes,
 # REPEAT_FADE dB a step down to REPEAT_FLOOR dB below where it began, and if it has gone on for
 # REPEAT_LONG steps or more it grows again over the last third of them (REPEAT_RISE steps at least
 # and at most) and reaches REPEAT_PEAK dB above where it began on its last note.  Soft, loud, soft
 # is the same turned upside down: it begins quiet, grows to REPEAT_PEAK, and if it is long falls
-# away to REPEAT_FLOOR on its last note.  The repeating ends when the note changes, when the phrase
-# does (a new pattern), or when the player has been silent for REPEAT_GAP steps.
+# away to REPEAT_FLOOR on its last note.  A crescendo grows steadily from its first note to its
+# last, from REPEAT_FLOOR below the player's level to REPEAT_PEAK above it, and a decrescendo falls
+# the same way; one too short to go that far at REPEAT_FADE dB a step moves as far as that allows.
+# The repeating ends when the note changes, when the phrase does (a new pattern), or when the
+# player has been silent for REPEAT_GAP steps.
 REPEAT_FADE, REPEAT_FLOOR, REPEAT_LONG, REPEAT_RISE, REPEAT_PEAK, REPEAT_GAP = 0.75, 13.5, 32, (12, 32), 3.0, 24
 # An arpeggio player's figure, from where it starts to where it starts again or gives way to a new
 # one, has one of SHAPES too, a single smooth curve over the whole of it, from SWELL_PEAK dB above
@@ -631,12 +637,12 @@ def martele_section(piece, names, spans, playing, octave, rng):
         lengths = [x[1] for x in shaped]
         print(f'  martele: {len(shaped)} runs of one repeated note, {np.median(lengths) / 4:.1f} beats long at the median, '
               f'{max(lengths) / 4:.1f} at most; {sum(x >= REPEAT_LONG for x in lengths)} long enough for all three parts of the shape; '
-              + ', '.join(f'{sum(x[0] == j for x in shaped)} {name}' for j, name in enumerate(SHAPES)))
+              + '; '.join(f'{sum(x[0] == j for x in shaped)} {name}' for j, name in enumerate(MARTELE_SHAPES)))
     return notes
 
 
 def fade_repeats(notes, rng):
-    """Give a player's notes their gain (dB) where one note is repeated, one of SHAPES drawn for
+    """Give a player's notes their gain (dB) where one note is repeated, one of MARTELE_SHAPES drawn for
     each run: see REPEAT_FADE.  -> (shape, length in steps) of the runs of three notes or more."""
     notes.sort(key=lambda n: n['start'])
     runs, run = [], []
@@ -652,8 +658,15 @@ def fade_repeats(notes, rng):
         if len(run) < 3:
             continue
         t0, length = run[0]['start'], run[-1]['start'] - run[0]['start']
-        shape = int(rng.integers(len(SHAPES)))
+        shape = int(rng.integers(len(MARTELE_SHAPES)))
         shaped.append((shape, length))
+        if shape >= 2:                                    # a crescendo or a decrescendo: one line from end to end
+            span = min(REPEAT_FLOOR + REPEAT_PEAK, REPEAT_FADE * length)
+            loud = REPEAT_PEAK * span / (REPEAT_FLOOR + REPEAT_PEAK)      # the loud end; the soft one is span below it
+            for n in run:
+                part = (n['start'] - t0) / length
+                n['gain'] = loud - span * (1.0 - part if shape == 2 else part)
+            continue
         rise = float(np.clip(length / 3.0, *REPEAT_RISE)) if length >= REPEAT_LONG else 0.0
         low = -min(REPEAT_FLOOR, REPEAT_FADE * (length - rise))       # where the fade has got to when the rise begins
         for n in run:

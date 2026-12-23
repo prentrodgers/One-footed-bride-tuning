@@ -28132,6 +28132,10 @@ __________________________________
 
       __________________
       bwv337 
-            python WreckingCrew_quartet.py --chorale bwv337 --ap 3 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 1 3 4 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 160 192
-
-            python WreckingCrew_quartet.py --chorale bwv341 --ap 4 --chaconne_section 0 16 --chaconne_insert_after 15 --chaconne_repeats 3 --chaconne_density 0 3 5  --chaconne_section 16 44 --chaconne_insert_after 43 --include_slice 0 44 --include_slice 112 144 --complexity_factor 0 2 1 4 3 5
+            python WreckingCrew_quartet.py --chorale bwv337 --ap 3 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 1 3 4 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 160 192 # 411 - note that this was the highest scoring of the set 330-341. Some nasty chords up front
+      bwv341
+            python WreckingCrew_quartet.py --chorale bwv341 --ap 4 --chaconne_section 0 16 --chaconne_insert_after 15 --chaconne_repeats 3 --chaconne_density 0 3 5  --chaconne_section 16 44 --chaconne_insert_after 43 --include_slice 0 44 --include_slice 112 144 --complexity_factor 0 2 1 4 3 5 # 4:18
+      bwv336
+            python WreckingCrew_quartet.py --chorale bwv336 --ap 5 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --complexity_factor 0 2 1 4 3 5 --include_slice 0 32 --include_slice 96 128 --chaconne_density 3 2 4 # 4:53
+      bwv339
+            python WreckingCrew_quartet.py --chorale bwv339 --ap 6 --chaconne_section 0 36 --chaconne_insert_after 35 --chaconne_repeats 3 --complexity_factor 0 2 1 4 3 5 --include_slice 0 36 --include_slice 156 204  --chaconne_density 2 0 4  
