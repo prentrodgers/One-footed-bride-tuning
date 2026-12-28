@@ -28128,12 +28128,132 @@ __________________________________
 
       We may want to later have the reverse during the ritardando: 5 4 3 2 1 0
 
+__________________
+12/23/26 To run all the chorales I asked claude to build a script to run all the chorales in bwv{330..341} set. 
+      Here it is:
+            ./quartet_chaconne.sh
+      They all sound about the same, and there are too many changes. I'm thinking I need to back down on the variety level. More repetitions. What does --density_level do? Same as --chaconne_density, but just reducing the number of voices.
+
+      What would I like to Spring tune? bwv334, bwv336, & bwv337.
+            Archive/straw-man/best-tunings/bwv334_t3_r1.250_lm17-opt.npy
+            Archive/straw-man/best-tunings/bwv336_t3_r1.500_lm19-opt.npy
+            Archive/straw-man/best-tunings/bwv337_t3_r1.250_lm17-opt.npy
+      You already have spring tunings based off tempered scales in Archive/spring/d7h32
+            ls -1 Archive/spring/d17h1024m16w8/bwv{334,336,337}-opt.npy
+                  Archive/spring/d17h1024m16w8/bwv334-opt.npy
+                  Archive/spring/d17h1024m16w8/bwv336-opt.npy
+                  Archive/spring/d17h1024m16w8/bwv337-opt.npy
+            python WreckingCrew_quartet.py --chorale bwv334 --ap 6 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --complexity_factor 0 1 2 2 3 3 --include_slice 0 32 --include_slice 96 128 --chaconne_density 1 2 0 --mod_letter s --density_level 1 --numpy_dir Archive/spring/d17h1024m16w8
+
+            python WreckingCrew_quartet.py --chorale bwv336 --ap 4 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --complexity_factor 0 1 2 2 3 3 --include_slice 0 32 --include_slice 96 128 --chaconne_density 1 0 2 --mod_letter s --density_level 1 --numpy_dir Archive/spring/d17h1024m16w8
+
+      These are much nicer than the ones created earlier today. I asked claude to reset the values of density_level so that 3 is the same as 1 like the two above.
+
+            New level	What plays
+            0	      one player per section, leaving out about half the notes of the pattern at random
+            1	      one player per section, leaving out about a quarter
+            2     	one player per section, every note (the old 0)
+            3     	one or two players per section (the old 1)
+            4     	two players per section (the old 2)
+            5     	two or three per section (the old 3), with all sixteen in for about 10% of the piece
+      
+            python WreckingCrew_quartet.py --chorale bwv337 --ap 3 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 1 3 4 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 160 192 --mod_letter s --density_level 1 --numpy_dir Archive/spring/d17h1024m16w8
+
+___________________
+12/24/26 Fall back to the spring method for quartet_chaconne.sh
+      == the commands that ran:
+            python WreckingCrew_quartet.py --chorale bwv330 --ap 5 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 5 4 2 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 96 140 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 26996 
+            python WreckingCrew_quartet.py --chorale bwv331 --ap 3 --chaconne_section 0 40 --chaconne_insert_after 39 --chaconne_repeats 3 --chaconne_density 4 0 1 --complexity_factor 0 1 2 3 4 5 --include_slice 0 40 --include_slice 120 160 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 19550 
+            python WreckingCrew_quartet.py --chorale bwv332 --ap 3 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 5 4 0 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 96 128 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 19472 
+            python WreckingCrew_quartet.py --chorale bwv333 --ap 4 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 2 1 3 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 128 160 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 11025 
+            python WreckingCrew_quartet.py --chorale bwv334 --ap 4 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 1 2 4 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 128 176 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 29236 
+            python WreckingCrew_quartet.py --chorale bwv335 --ap 4 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 5 1 4 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 96 128 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 27954 
+            python WreckingCrew_quartet.py --chorale bwv336 --ap 3 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 3 1 0 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 96 128 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 3317 
+            python WreckingCrew_quartet.py --chorale bwv337 --ap 5 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 1 4 2 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 160 192 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 24984 
+            python WreckingCrew_quartet.py --chorale bwv338 --ap 6 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 1 0 2 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 128 160 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 27955 
+            python WreckingCrew_quartet.py --chorale bwv339 --ap 3 --chaconne_section 0 36 --chaconne_insert_after 35 --chaconne_repeats 3 --chaconne_density 0 2 3 --complexity_factor 0 1 2 3 4 5 --include_slice 0 36 --include_slice 156 204 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 13797 
+            python WreckingCrew_quartet.py --chorale bwv340 --ap 5 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 5 3 2 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 272 304 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 5338 
+            python WreckingCrew_quartet.py --chorale bwv341 --ap 5 --chaconne_section 0 16 --chaconne_insert_after 15 --chaconne_repeats 3 --chaconne_density 0 2 3 --complexity_factor 0 1 2 3 4 5 --include_slice 0 16 --include_slice 112 144 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 6341 
+
       __________________
-      bwv337 
-            python WreckingCrew_quartet.py --chorale bwv337 --ap 3 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 1 3 4 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 160 192 # 411 - note that this was the highest scoring of the set 330-341. Some nasty chords up front
-      bwv341
-            python WreckingCrew_quartet.py --chorale bwv341 --ap 4 --chaconne_section 0 16 --chaconne_insert_after 15 --chaconne_repeats 3 --chaconne_density 0 3 5  --chaconne_section 16 44 --chaconne_insert_after 43 --include_slice 0 44 --include_slice 112 144 --complexity_factor 0 2 1 4 3 5 # 4:18
-      bwv336
-            python WreckingCrew_quartet.py --chorale bwv336 --ap 5 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --complexity_factor 0 2 1 4 3 5 --include_slice 0 32 --include_slice 96 128 --chaconne_density 3 2 4 # 4:53
-      bwv339
-            python WreckingCrew_quartet.py --chorale bwv339 --ap 6 --chaconne_section 0 36 --chaconne_insert_after 35 --chaconne_repeats 3 --complexity_factor 0 2 1 4 3 5 --include_slice 0 36 --include_slice 156 204  --chaconne_density 2 0 4  
+      Yesterday I showed two videos to my daughter Katie (age 38), granddaughters Beatrice (7) and Thora (5), and wife Susie (73) for the first time. Interesting reactions. Susie wouldn't stop talking through it. None stop. The whole thing made her very nervous, thinking the g-daughters wouldn't like it. Beatrice said the AI looked fake, faces, hair, everything. But they made lots of suggestions. Susie suggested changing the music so it's not "out of tune" and turn the orchestra into a mariachi band and play that kind of music. Beatrice suggested using beanie babies instead of fake humans. It's that uncanny valley problem, coupled with raw One Footed Bride Tuning. 
+      
+      I think might take some of the suggestions to heart. Perhaps tell a story involving beanie baby characters, like Chubby Cheeks Grinch and Velvetine Rabbit wandering through a meadow where there are other beanies playing the pretend instruments. Faithful only to the rhythm of the mallet and string attacks, but with just a few strings of a harp, finger piano tines, or marimba bars. As they wander along a path, new musicians appear as the camera follows neanie babies as they walk. The other instruments are no longer in camera view as new ones show up. 
+      
+      I need a plot. Perhaps they meet some friends along the way, and are stopped from crossing a bridge by a troll, who turns out to be a nice beanie baby trapped in a troll costume, who just wants to join a parade. The path turns out to be a long circular route through a small forest, up and down steep hill they can slide down, and comes back to their home with Mommy Beanie baby ready with snacks. Real Pulitzer Prize material here. 
+
+      What is the file naming code:
+            +-- b: always b
+            |+-- 341: the bwv number
+            ||  +-- t: --mod_letter, the batch letter (LETTER in quartet_chaconne.sh)
+            ||  | +-- q: rendered by WreckingCrew_quartet.py
+            ||  | |+-- v: density of the theme and last phrase; v = varying (no --density_level given), or a digit 0-5 if set
+            ||  | ||+-- c023: --chaconne_density, one digit for each copy (0, then 2, then 3); x = a copy with no level of its own
+            ||  | |||   +-- k012345: --complexity_factor levels over the first statement of the theme
+            ||  | |||   |       +-- t1: tolerance of the tuning (not used with spring tunings)
+            ||  | |||   |       |  +-- d03_18: duration, 3 minutes 18 seconds
+            ||  | |||   |       |  |      +-- t120: tempo, quarter notes a minute
+            ||  | |||   |       |  |      |    +-- ap5: --ap, the hold set 3 4 5 or 6 - repeat each chord from a table of values
+            ||  | |||   |       |  |      |    |   +-- lm17: limit_max of the tuning (not used with spring tunings)
+            ||  | |||   |       |  |      |    |   |    +-- r1.50: ratio_factor of the tuning (not used with spring tunings)
+            b341t_qvc023k012345_t1_d03_18_t120_ap5_lm17_r1.50.mp3
+
+      I pasted the three paragraphs above into Claude Fable 5.2 high and he's laid out a plot, suggested the render:
+            python WreckingCrew_quartet.py --chorale bwv336 --ap 4 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 3 1 5 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 96 128 --density_level 2 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter w --seed 336
+      Which is now here: 
+            ls -lth Uploads/b336w*.*
+                  -rw-r--r--. 1 prent prent 421K Dec 24 07:43 Uploads/b336w_q2c315k012345_t1_d04_58_t100_ap4_lm17_r1.50.npy
+                  -rw-r--r--. 1 prent prent  12M Dec 24 07:43 Uploads/b336w_q2c315k012345_t1_d04_58_t100_ap4_lm17_r1.50.mp3
+      
+________________
+12/25/26 Finished the enhanced Walk in the Meadow video and posted to YouTube.
+      link: https://youtu.be/-uISiZUu7tg      
+      
+      Next: run the quartet_chaconne.sh bash script. Override the source of the tuning files and the letter:
+            bash quartet_chaconne.sh --numpy_dir Archive/straw-man/best-tunings --mod_letter u
+            == the commands that ran:
+            python WreckingCrew_quartet.py --chorale bwv330 --ap 6 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 2 4 0 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 96 140 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 20074 --numpy_dir Archive/straw-man/best-tunings --mod_letter u
+            python WreckingCrew_quartet.py --chorale bwv331 --ap 6 --chaconne_section 0 40 --chaconne_insert_after 39 --chaconne_repeats 3 --chaconne_density 3 0 5 --complexity_factor 0 1 2 3 4 5 --include_slice 0 40 --include_slice 120 160 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 8554 --numpy_dir Archive/straw-man/best-tunings --mod_letter u
+            python WreckingCrew_quartet.py --chorale bwv332 --ap 3 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 2 1 3 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 96 128 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 13172 --numpy_dir Archive/straw-man/best-tunings --mod_letter u
+            python WreckingCrew_quartet.py --chorale bwv333 --ap 3 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 4 1 0 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 128 160 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 4920 --numpy_dir Archive/straw-man/best-tunings --mod_letter u
+            python WreckingCrew_quartet.py --chorale bwv334 --ap 3 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 1 4 5 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 128 176 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 2913 --numpy_dir Archive/straw-man/best-tunings --mod_letter u
+            python WreckingCrew_quartet.py --chorale bwv335 --ap 4 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 0 3 2 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 96 128 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 30214 --numpy_dir Archive/straw-man/best-tunings --mod_letter u
+            python WreckingCrew_quartet.py --chorale bwv336 --ap 4 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 1 0 2 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 96 128 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 14904 --numpy_dir Archive/straw-man/best-tunings --mod_letter u
+            python WreckingCrew_quartet.py --chorale bwv337 --ap 6 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 3 5 1 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 160 192 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 21780 --numpy_dir Archive/straw-man/best-tunings --mod_letter u
+            python WreckingCrew_quartet.py --chorale bwv338 --ap 4 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 0 4 2 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 128 160 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 5287 --numpy_dir Archive/straw-man/best-tunings --mod_letter u
+            python WreckingCrew_quartet.py --chorale bwv339 --ap 4 --chaconne_section 0 36 --chaconne_insert_after 35 --chaconne_repeats 3 --chaconne_density 0 5 2 --complexity_factor 0 1 2 3 4 5 --include_slice 0 36 --include_slice 156 204 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 21727 --numpy_dir Archive/straw-man/best-tunings --mod_letter u
+            python WreckingCrew_quartet.py --chorale bwv340 --ap 3 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 1 0 2 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 272 304 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 19834 --numpy_dir Archive/straw-man/best-tunings --mod_letter u
+            python WreckingCrew_quartet.py --chorale bwv341 --ap 3 --chaconne_section 0 16 --chaconne_insert_after 15 --chaconne_repeats 3 --chaconne_density 2 1 0 --complexity_factor 0 1 2 3 4 5 --include_slice 0 16 --include_slice 112 144 --numpy_dir Archive/spring/d17h1024m16w8 --mod_letter t --seed 19174 --numpy_dir Archive/straw-man/best-tunings --mod_letter u
+
+      Chorale 337 is very sweet.
+
+________________________
+12/27/26 Next up make a roller coaster version of the kids video
+      For example, consider bwv337 tuned in one-footed-bride-tuning. It has the highest scores. BWV334 is close to that, and has a higher percent of high primes while having 0 GapSum. Also bwv338. 
+                  Chorale   t  ratio  lm ChordAvg ChordMax  High% Bent  Bend |    N  GapSum    Avg    Med    p90    Max |
+                  bwv341    3  1.375  19     48.3      104    0.9    0   0.0 |    0       0    0.0    0.0    0.0    0.0 |
+                  ... see select_best.txt for the rest
+                  bwv338    1  1.500  17     57.2      140    6.2    0   0.0 |    0       0    0.0    0.0    0.0    0.0 |
+                  bwv334    3  1.250  17     57.3      124    6.4    0   0.0 |    0       0    0.0    0.0    0.0    0.0 |
+                  bwv337    3  1.250  17     60.6      120    6.0    0   0.0 |    3       9    3.0    3.0    3.0    3.0 |
+
+      Time the screaming descents for the phrases that include high ratios. 
+
+      But first, fix the entry and exit sections to avoid too much similarity between the chorales. Prompt: I'd like to do some more work in WreckingCrew_quartet.py. At present, when I specify a --chaconne_section and --complexity_factor, it always starts with just the sustained section, then as the values in --complexity_factor increase, it adds other instruments. This makes all of the beginnings sound the same. I'd rather have it be random and distributed as to who joins first, second, etc. Here is an example command line that I use: 
+            python WreckingCrew_quartet.py --chorale bwv341 --ap 3 --chaconne_section 0 16 --chaconne_insert_after 15 --chaconne_repeats 3 --chaconne_density 2 1 0 --complexity_factor 0 1 2 3 4 5 --include_slice 0 16 --include_slice 112 144 --numpy_dir Archive/spring/d17h1024m16w8 --seed 19174 --numpy_dir Archive/straw-man/best-tunings --mod_letter u
+
+      Test out the making of the start and end:
+            python WreckingCrew_quartet.py --chorale bwv334 --ap 3 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 1 4 5 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 128 176 --numpy_dir Archive/spring/d17h1024m16w8  --seed 19174 --mod_letter w --join_order percussion martele sustained bass --ending_drop_order percussion bass martele sustained
+
+      Same command effect shortened:
+            python WreckingCrew_quartet.py --chorale bwv334 --ap 3 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 1 4 5 --complexity_factor 0 1 2 3 4 5 --include_slice 0 32 --include_slice 128 176 --numpy_dir Archive/straw-man/best-tunings --mod_letter w
+      I'd also like to stay on the same pattern at least twice as long as we are now. 
+
+      Tomorrow: Create a video of a roller coaster ride with musicians along the way. Have it slow way down as it climbs and speeds up with the speed of the car. I'm not sure where to put the musicians. If I put them on platforms next to the track, I would have to change the pitch to conform with the relative speed of the car compared to the stable platform. That may be too complex. Even for Claude?
+
+____________________
+12/28/26 Happy Birthday Katie!
+      It's seems like we've gone off the deep end on low density. At least for the roller coaster. It's fine for a walk in a meadow.
+      But even the best of the one-footed-bride-tuning sounds weird at low density. Try: Archive/spring/d17h1024m16w8
+            python WreckingCrew_quartet.py --chorale bwv334 --ap 6 --chaconne_section 0 32 --chaconne_insert_after 31 --chaconne_repeats 3 --chaconne_density 5 --complexity_factor 0 4 5 4 3 5 --include_slice 0 32 --include_slice 128 176 --numpy_dir Archive/spring/d17h1024m16 w8 --mod_letter w --pattern_change 0.05
+      
