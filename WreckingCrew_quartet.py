@@ -21,21 +21,29 @@ and everyone is always on the chord of that moment.  The four sections each do o
                  long chord keeps moving from note to note and from instrument to instrument.
     bass         bass finger piano, tuba, bassoon, double bass.  A slow line: the chord's bass note
                  40% of the time, the tenor, alto and soprano notes 20% each, all in the low octaves.
-    martele      violin martele, a second oboe and clarinet, trumpet.  The chord in short repeated
-                 bursts, a rhythm that holds for a few chords: sometimes all together, sometimes
-                 thrown from one player to the next.  A player that keeps repeating one note
-                 goes loud, soft, loud or soft, loud, soft over the repeats, or makes a
-                 crescendo or a decrescendo of them (MARTELE_SHAPES).
+    martele      violin martele, a second oboe and clarinet, trumpet.  The chord in short bursts,
+                 a rhythm that holds for a few chords: sometimes all together, sometimes thrown
+                 from one player to the next.  The notes of the bursts are a figure over the
+                 chord, as the arpeggios are, but drawn at random: four notes in ten the soprano's
+                 and two each the alto's, tenor's and bass's (MARTELE_VOICE), and no note played
+                 twice running.  A figure is kept for a phrase, going round through the changes
+                 of chord, and then another is drawn.  While the chord stays the same a player
+                 goes loud, soft, loud or soft, loud, soft, or makes a crescendo or a
+                 decrescendo (MARTELE_SHAPES).  --martele_density 0.25 thins the section to a
+                 background: of every four bursts one is played, a different one of the four
+                 each time, and the rest are silence.  Where the martele section is the only
+                 one playing (a piece that begins with it) it still plays them all.
 
 All four sections always play.  Within a section some of its players are in at a time, changing
 every few chords, each section on its own count, and with the players the pattern: the arpeggio
 figures, the bass section's rhythm, the martele bursts.  --pattern_change 0.5 keeps a pattern for
 twice as long, 0.25 four times: the players still change, the pattern only at every second or
-fourth change.  --density_level sets how many, 0 to 5 (PLAYING,
+fourth change (and the notes of the martele bursts at every one, whatever it is).  --density_level sets how many, 0 to 7 (PLAYING,
 DROPOUT, TUTTI): 2 is one player a section, 3 one or two, 4 two, 5 two or three with everyone in
-for about a tenth of the time; at 1 and 0 it is still one player a section, who leaves out a
-quarter or a half of the notes of the pattern at random.  With no --density_level it wanders
-slowly over the piece.
+for about a tenth of the time, 6 three or four with everyone in for a quarter of it, 7 all
+sixteen all the time; at 1 and 0 it is still one player a section, who leaves out a quarter or a
+half of the notes of the pattern at random.  With no --density_level it wanders slowly over the
+piece, between 0 and 5 (WANDER).
 
 Every note is written at the pitch the tuning gives it, moved by whole octaves, so the cents of
 every chord are the tuner's.  Each instrument has three octaves (see INSTRUMENTS) and stays in one
@@ -66,6 +74,9 @@ anew for each piece as the order of joining is.
 The ending slows down: over the last --ritard_chords sixteenths of the score (5; 32 is two bars of 4/4)
 the tempo falls steadily to --ritard_to of itself (0.5), by a Csound t statement, so the notes'
 times in beats are not changed.  --ritard_chords 0 keeps the tempo to the end.
+The tempo can move through the piece the same way: --tempo_curve 0.6 1 0.72 0.7 0.8 1.3 0.92 1
+holds it to six tenths of the way through, slows to 0.7 of itself at 0.72, runs up to 1.3 at 0.8
+and is back by 0.92: PLACE FACTOR pairs, straight lines between.  The ritard comes on top of it.
 
 It writes Uploads/b338q_qv_t1_d.._t108_ap4_lm17_r1.50.mp3 and, beside it, the .npy of the notes (the
 16 columns WreckingCrew.py writes: concert_stage.py plays either).  The .npy holds exactly the notes
@@ -122,10 +133,12 @@ DEFAULT_PLAYERS = list(INSTRUMENTS)
 HOLD_SETS = {3: [3, 6, 9, 12, 15, 18], 4: [4, 8, 12, 16, 20], 5: [5, 10, 15, 20, 25], 6: [6, 12, 18, 24, 30]}
 OCTAVE_STAY = (96, 224)       # a player stays in one octave for this many steps, at least and at most
 PHRASE = (3, 6, 9, 12)        # a section keeps its players and its material for one of these counts of chords
-# --density_level and --chaconne_density, 0 to 5.  Three things thin or thicken the sound:
-PLAYING = [1.0, 1.0, 1.0, 1.5, 2.0, 2.5]      # players in of a section's four (3 is the middle; half a player is one phrase in two)
-DROPOUT = [0.50, 0.25, 0.0, 0.0, 0.0, 0.0]    # the part of a player's notes left out at random: the patterns thin out below level 2
-TUTTI = [0.0, 0.0, 0.0, 0.0, 0.0, 0.10]       # the part of the time everyone is in, all sixteen: only near level 5
+# --density_level and --chaconne_density, 0 to 7 (DENSEST).  Three things thin or thicken the sound:
+PLAYING = [1.0, 1.0, 1.0, 1.5, 2.0, 2.5, 3.25, 4.0]       # players in of a section's four (half a player is one phrase in two; 7 is all four)
+DROPOUT = [0.50, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]      # the part of a player's notes left out at random: the patterns thin out below level 2
+TUTTI = [0.0, 0.0, 0.0, 0.0, 0.0, 0.10, 0.25, 1.0]        # the part of the time everyone is in, all sixteen: from level 5 up
+DENSEST = len(PLAYING) - 1
+WANDER = (0.0, 5.0)           # with no --density_level the density wanders between these: 6 and 7 only when asked for
 
 # --complexity_factor: how much is done to the chorale, 0 to 5, over the first statement of the
 # chaconne's ground.  The four sections join one at a time, the first at level 0 and the others at
@@ -209,12 +222,18 @@ BURSTS = ["11100110", "11011010", "10111000", "11110000", "10011101", "11101100"
 MARTELE_MODES = ['together', 'by burst', 'by note']    # all at once; each burst, or each note, to the next player
 MARTELE_ODDS = [0.40, 0.35, 0.25]
 MARTELE_HOLD = 0.75           # a short note's length, in steps
-# The shapes a player's loudness takes over a stretch of repeating, one drawn for each stretch: two
+# The notes of the bursts: a figure over the chord, drawn for each phrase.  It has one of
+# MARTELE_FIGURE lengths and the voices in the proportions of MARTELE_VOICE (S A T B) exactly, in a
+# random order in which no voice comes twice running, the last note and the first included.
+MARTELE_VOICE = [0.40, 0.20, 0.20, 0.20]
+MARTELE_FIGURE = (5, 10, 15)
+SAME_NOTE = 30.0              # cents: two notes nearer than this are the same note
+# The shapes a player's loudness takes over a stretch of one figure or one chord, one drawn for each stretch: two
 # for the arpeggios, and those and two more for the martele section.
 # --shape_depth multiplies all of it: 0.5 is half as far in dB, 0 none.
 SHAPES = ['loud, soft, loud', 'soft, loud, soft']
 MARTELE_SHAPES = SHAPES + ['crescendo', 'decrescendo']
-# A martele player that keeps repeating one note.  Loud, soft, loud: it gets quieter as it goes,
+# A martele player that stays on the notes of one chord.  Loud, soft, loud: it gets quieter as it goes,
 # REPEAT_FADE dB a step down to REPEAT_FLOOR dB below where it began, and if it has gone on for
 # REPEAT_LONG steps or more it grows again over the last third of them (REPEAT_RISE steps at least
 # and at most) and reaches REPEAT_PEAK dB above where it began on its last note.  Soft, loud, soft
@@ -222,8 +241,8 @@ MARTELE_SHAPES = SHAPES + ['crescendo', 'decrescendo']
 # away to REPEAT_FLOOR on its last note.  A crescendo grows steadily from its first note to its
 # last, from REPEAT_FLOOR below the player's level to REPEAT_PEAK above it, and a decrescendo falls
 # the same way; one too short to go that far at REPEAT_FADE dB a step moves as far as that allows.
-# The repeating ends when the note changes, when the phrase does (a new pattern), or when the
-# player has been silent for REPEAT_GAP steps.
+# The stretch ends when the chord changes (any of its four notes, as the player plays them), when
+# the phrase does (a new figure), or when the player has been silent for REPEAT_GAP steps.
 REPEAT_FADE, REPEAT_FLOOR, REPEAT_LONG, REPEAT_RISE, REPEAT_PEAK, REPEAT_GAP = 0.75, 13.5, 32, (12, 32), 3.0, 24
 # An arpeggio player's figure, from where it starts to where it starts again or gives way to a new
 # one, has one of SHAPES too, a single smooth curve over the whole of it, from SWELL_PEAK dB above
@@ -402,14 +421,15 @@ def voice_pitch(piece, v, step, octave, spec):
 # ----------------------------------------------------------------------------------------------
 def density_curve(n_steps, level, rng):
     """The density at every step: the --density_level all through, or without one a slow wander
-    between 0 and 5, a new value every fifth of the piece or so with straight lines between."""
+    between the levels of WANDER, a new value every fifth of the piece or so with straight lines
+    between."""
     if level is not None:
         return np.full(n_steps, float(level))
     points = max(3, int(round(n_steps / 200.0)) + 1)
-    values = rng.uniform(0.0, 5.0, size=points)
+    values = rng.uniform(*WANDER, size=points)
     for k in range(1, points):                            # no two neighbours alike: it keeps moving
         while abs(values[k] - values[k - 1]) < 1.0:
-            values[k] = rng.uniform(0.0, 5.0)
+            values[k] = rng.uniform(*WANDER)
     return np.interp(np.arange(n_steps), np.linspace(0, n_steps - 1, points), values)
 
 
@@ -466,7 +486,7 @@ def who_plays(names, spans, col_start, dens, rng, tutti):
     out, prev = [], None
     for c0, c1 in spans:
         d = float(dens[(col_start[c0] + col_start[c1] - 1) // 2])
-        x = np.interp(d, range(6), PLAYING) * len(names) / 4.0
+        x = np.interp(d, range(len(PLAYING)), PLAYING) * len(names) / 4.0
         count = int(np.clip(int(x) + (rng.random() < x - int(x)), 1, len(names)))
         if tutti[c0]:
             count = len(names)
@@ -662,30 +682,76 @@ def bass_section(piece, names, spans, playing, octave, rng, tempo, fresh):
     return notes
 
 
-def martele_section(piece, names, spans, playing, octave, rng, fresh):
-    """The chord in short repeated bursts.  A phrase has one of BURSTS, which goes round through
-    the changes of chord and begins again only at a restart (runs_of; but not with only
-    MARTELE_SHORT steps left before the next), and one of MARTELE_MODES: all the
-    players in on every note, each on its own note of the chord; or each burst, or each note, thrown
-    to the next player.  A player repeating one note fades, and grows again if it goes on long
-    (fade_repeats).  A phrase that fresh does not mark keeps the rhythm, the mode and the sharing
-    out of the notes of the one before (--pattern_change)."""
+def martele_figure(rng):
+    """A figure for the martele section: the voices of the chord (0 the soprano .. 3 the bass) in
+    the order they are played.  One of MARTELE_FIGURE lengths, the voices in the proportions of
+    MARTELE_VOICE, shuffled until no voice comes twice running, round the end as well."""
+    length = int(rng.choice(MARTELE_FIGURE))
+    pool = [v for v, part in enumerate(MARTELE_VOICE) for _ in range(int(round(part * length)))]
+    for _ in range(100000):
+        figure = [pool[j] for j in rng.permutation(len(pool))]
+        if all(x != y for x, y in zip(figure, figure[1:] + figure[:1])):
+            break
+    return figure
+
+
+def thinned(density, rng):
+    """Whether each burst in turn is played, for --martele_density: an endless run of bools.  The
+    bursts are taken in groups of 1 / density (four, at 0.25) and one of each group is played, a
+    place in the group drawn for each, so the bursts left are spread evenly and still do not come
+    at a regular beat.  Above a half it is the bursts left out that are spread that way."""
+    part = min(density, 1.0 - density)                    # the rarer kind: the played or the left out
+    n, m, at = 0, 0, -1
+    while True:
+        while part > 0.0 and at < n:
+            at, m = int((m + rng.random()) / part), m + 1
+        rare = part > 0.0 and at == n
+        yield rare if density <= 0.5 else not rare
+        n += 1
+
+
+def martele_section(piece, names, spans, playing, octave, rng, fresh, density=1.0, thin=None):
+    """The chord in short bursts.  A phrase has one of BURSTS, which goes round through the
+    changes of chord and begins again only at a restart (runs_of; but not with only
+    MARTELE_SHORT steps left before the next), and one of MARTELE_MODES: all the players in on
+    every note; or each burst, or each note, thrown to the next player.  A phrase that fresh
+    does not mark keeps the rhythm and the mode of the one before (--pattern_change).
+    The notes are a figure over the chord (martele_figure), new with every phrase whatever
+    --pattern_change says: each player has its own when they play together, and they share one
+    when the notes are thrown from player to player.  Like the rhythm it goes round through the
+    changes of chord, each note taking the chord of its moment, and starts again at a restart.
+    Nobody plays a note twice running, and a line that is thrown about does not have one twice
+    running either: where the figure would (two voices of the chord on one note, or the chord
+    has changed under it) its next note that differs is taken, and if the chord has none, the
+    octave.  A player's loudness has a shape while the chord stays the same (fade_repeats).
+    density: --martele_density, the part of the bursts that are played (thinned, its draws from
+    thin); a burst left out is silence for everyone, and the figure and the throwing from player
+    to player wait for the next one that is played.  Where no other section is playing every
+    burst is played."""
     col = piece['col_start']
     notes = {p: [] for p in names}
-    cell = mode = turn = None
-    spread = {1: [0], 2: [0, 3], 3: [0, 1, 3], 4: [0, 1, 2, 3]}
+    cell = mode = None
+    own, used = {}, np.zeros(4, int)                      # each player's last pitch; how often each voice was played
+    bursts, played, sounding = 0, 0, True
+    take = thinned(density, thin)
+    others = [piece['on'][x] for x in SECTIONS if x != 'martele' and x in piece['on']]
     for k, ((c0, c1), active) in enumerate(zip(spans, playing)):
         if fresh[k]:
             cell = str(rng.choice([x for x in BURSTS if x != cell]))
             mode = 'together' if len(active) == 1 else str(rng.choice(MARTELE_MODES, p=MARTELE_ODDS))
-            turn = int(rng.integers(4))                   # which player has which note of the chord
-        voice = {p: spread[len(active)][(j + turn) % len(active)] for j, p in enumerate(active)}
+        if not piece['on']['martele'][c0]:
+            continue
+        shared = dict(figure=martele_figure(rng), i=0, last=None)
+        line = {p: shared if mode != 'together' else dict(figure=martele_figure(rng), i=0, last=None) for p in active}
+        chord = {}                                        # (player, chord): its four notes as the player plays them
         who = 0
-        for r0, r1 in runs_of(piece, c0, c1) if piece['on']['martele'][c0] else []:
+        for r0, r1 in runs_of(piece, c0, c1):
             start, stop = int(col[r0]), int(col[r1])
             full, extra = divmod(stop - start, len(cell))
             if full and extra <= MARTELE_SHORT:
                 stop -= extra                             # no new start so near the restart
+            for x in line.values():
+                x['i'] = 0                                # the figure starts again with the rhythm
             c = r0
             for pos in range(start, stop):
                 while pos >= col[c + 1]:
@@ -695,29 +761,82 @@ def martele_section(piece, names, spans, playing, octave, rng, fresh):
                 if cell[j] != '1':
                     continue
                 first = j == 0 or cell[j - 1] != '1'          # the first note of a burst
+                if first:
+                    if any(x[c] for x in others):
+                        sounding = next(take)
+                        bursts, played = bursts + 1, played + sounding
+                    else:
+                        sounding = True                   # nobody else is playing: not a background here
+                if not sounding:
+                    continue
                 if mode == 'by note' or (mode == 'by burst' and first):
                     who += 1
                 for p in (active if mode == 'together' else [active[who % len(active)]]):
-                    pitch = voice_pitch(piece, voice[p], a, octave[p][a], INSTRUMENTS[p])
-                    if pitch is not None:
-                        notes[p].append(dict(start=float(pos), dur=1.0, hold=MARTELE_HOLD, pitch=pitch,
-                                             accent=int(first), env=1, phrase=k))
+                    if (p, c) not in chord:
+                        chord[p, c] = [voice_pitch(piece, v, a, octave[p][a], INSTRUMENTS[p]) for v in range(4)]
+                    if chord[p, c][0] is None:
+                        continue
+                    x, n = line[p], len(line[p]['figure'])
+                    barred = [y for y in (x['last'], own.get(p)) if y is not None]
+                    for step in range(n):                 # the figure's next note that is not the one just played
+                        v = x['figure'][(x['i'] + step) % n]
+                        pitch = chord[p, c][v]
+                        if all(abs(pitch - y) > SAME_NOTE for y in barred):
+                            break
+                    else:                                 # the chord has no other note: the octave
+                        step, v = 0, x['figure'][x['i'] % n]
+                        top = 1200.0 * (max(INSTRUMENTS[p]['octaves']) + 1 + CSD_OCTAVE_OFFSET)
+                        pitch = chord[p, c][v]
+                        for move in (1200.0, -1200.0, 2400.0, -2400.0):
+                            if pitch + move < top - 0.005 and all(abs(pitch + move - y) > SAME_NOTE for y in barred):
+                                pitch += move
+                                break
+                    x['i'] += step + 1
+                    x['last'] = own[p] = pitch
+                    used[v] += 1
+                    notes[p].append(dict(start=float(pos), dur=1.0, hold=MARTELE_HOLD, pitch=pitch, chord=chord[p, c],
+                                         accent=int(first), env=1, phrase=k))
+    again = sum(abs(m['pitch'] - n['pitch']) <= SAME_NOTE for p in names for m, n in zip(notes[p], notes[p][1:]))
+    if used.sum():
+        print('  martele: the figures\' notes are ' + ', '.join(f'{x:.0%} {name}' for x, name in zip(used / used.sum(), ('soprano', 'alto', 'tenor', 'bass')))
+              + f'; a player has the same note twice running {again} times in {int(used.sum())}'
+              + (f'; {played} of {bursts} bursts played where another section is in ({played / bursts:.0%}, --martele_density {density:g})'
+                 if density < 1.0 and bursts else ''))
     shaped = [x for p in names for x in fade_repeats(notes[p], piece['shapes'])]
     if shaped:
         lengths = [x[1] for x in shaped]
-        print(f'  martele: {len(shaped)} runs of one repeated note, {np.median(lengths) / 4:.1f} beats long at the median, '
+        print(f'  martele: {len(shaped)} stretches on one chord shaped, {np.median(lengths) / 4:.1f} beats long at the median, '
               f'{max(lengths) / 4:.1f} at most; {sum(x >= REPEAT_LONG for x in lengths)} long enough for all three parts of the shape; '
               + '; '.join(f'{sum(x[0] == j for x in shaped)} {name}' for j, name in enumerate(MARTELE_SHAPES)))
     return notes
 
 
+def close_gaps(notes, keep):
+    """A martele player's notes after the dropouts (keep: which are left): where a note left out
+    has brought the same note twice running, the second moves to another note of its chord, one
+    that is not the note after it either if there is one.  -> how many were moved."""
+    kept = [n for n, k in zip(notes, keep) if k]
+    moved = 0
+    for j in range(1, len(kept)):
+        before, n = kept[j - 1], kept[j]
+        if n['start'] - before['start'] > REPEAT_GAP or abs(n['pitch'] - before['pitch']) > SAME_NOTE:
+            continue
+        after = kept[j + 1]['pitch'] if j + 1 < len(kept) and kept[j + 1]['start'] - n['start'] <= REPEAT_GAP else None
+        other = [x for x in n['chord'] if abs(x - before['pitch']) > SAME_NOTE]
+        clear = [x for x in other if after is None or abs(x - after) > SAME_NOTE]
+        if other:
+            n['pitch'], moved = (clear or other)[0], moved + 1
+    return moved
+
+
 def fade_repeats(notes, rng):
-    """Give a player's notes their gain (dB) where one note is repeated, one of MARTELE_SHAPES drawn for
-    each run: see REPEAT_FADE.  -> (shape, length in steps) of the runs of three notes or more."""
+    """Give a player's notes their gain (dB) while the chord stays the same, one of MARTELE_SHAPES drawn
+    for each such run: see REPEAT_FADE.  -> (shape, length in steps) of the runs of three notes or more."""
     notes.sort(key=lambda n: n['start'])
     runs, run = [], []
     for n in notes + [None]:
-        if run and (n is None or abs(n['pitch'] - run[-1]['pitch']) > 30.0 or n['phrase'] != run[-1]['phrase']
+        if run and (n is None or any(abs(x - y) > SAME_NOTE for x, y in zip(n['chord'], run[-1]['chord']))
+                    or n['phrase'] != run[-1]['phrase']
                     or n['start'] - run[-1]['start'] > REPEAT_GAP):
             runs.append(run)
             run = []
@@ -820,7 +939,7 @@ def quartet(version, args, rng):
     tolerance = params.get('tolerance', args.tolerance)
     ratio_factor = params.get('ratio_factor', args.ratio_factor)
     limit_max = params.get('limit_max', args.limit_max)
-    tag = 'v' if args.density_level is None else str(int(np.clip(args.density_level, 0, 5)))    # in the file name
+    tag = 'v' if args.density_level is None else str(int(np.clip(args.density_level, 0, DENSEST)))    # in the file name
 
     n_cols = piece['midi'].shape[1]
     m, t, live = piece['midi'], piece['cents'], piece['sounding']
@@ -842,7 +961,7 @@ def quartet(version, args, rng):
         tag += 'c' + ''.join('x' if level is None else str(level) for *_, level in piece['copies'])
     # The loudness shapes, the dropouts, the tuttis and the order the sections join in have their
     # own draws: the rest stays as it was.
-    piece['shapes'], drops, plan, turns = rng.spawn(4)
+    piece['shapes'], drops, plan, turns, thin = rng.spawn(5)
     present = [x for x in SECTIONS if any(INSTRUMENTS[p]['section'] == x for p in args.players)]
     order, drop = ([present[j] for j in turns.permutation(len(present))] for _ in range(2))      # both drawn, named or not: naming one leaves the other as it was
     order = [x for x in args.join_order or [] if x in present] or order
@@ -919,7 +1038,7 @@ def quartet(version, args, rng):
     # share of the piece those odds ask for: a tenth of a piece at level 5, not a tenth give or take.
     tutti = np.zeros(n_cols + 1, dtype=bool)
     stretches = phrases(n_cols, plan, piece['copies'], breaks)
-    odds = [float(np.interp(dens[(piece['col_start'][c0] + piece['col_start'][c1] - 1) // 2], range(6), TUTTI)) for c0, c1 in stretches]
+    odds = [float(np.interp(dens[(piece['col_start'][c0] + piece['col_start'][c1] - 1) // 2], range(len(TUTTI)), TUTTI)) for c0, c1 in stretches]
     want, have = sum(x * (c1 - c0) for x, (c0, c1) in zip(odds, stretches)), 0
     for j in plan.permutation(len(stretches)):
         c0, c1 = stretches[j]
@@ -934,7 +1053,7 @@ def quartet(version, args, rng):
     voice_time = atu.init_voice_time()
     scale = min(1.0, (4.0 / len(args.players)) ** 0.5)    # sixteen players, each at half a quartet player's level
     rows = []
-    left_out = total = 0
+    left_out = total = moved = 0
     for section in SECTIONS:
         names = [p for p in args.players if INSTRUMENTS[p]['section'] == section]
         if not names:
@@ -950,17 +1069,20 @@ def quartet(version, args, rng):
         elif section == 'bass':
             notes = bass_section(piece, names, spans, playing, octave, rng, tempo, fresh)
         else:
-            notes = martele_section(piece, names, spans, playing, octave, rng, fresh)
+            notes = martele_section(piece, names, spans, playing, octave, rng, fresh, args.martele_density, thin)
         print(f'  {section}: {len(spans)} phrases, {np.mean([len(x) for x in playing]):.1f} players in on average'
               + (f', a new pattern at {sum(fresh)} of them' if section != 'sustained' and not all(fresh) else ''))
         for p in names:
-            loud = np.clip(rng.normal(0.85, 0.10, size=len(spans)), 0.6, 1.0)
-            mine = to_rows(p, notes[p], piece, tempo, loud, scale, voice_time, rng, args.rubato_ms)
             # DROPOUT: a note is left out at random where the density is low; not the chorale as written
             # (a low --complexity_factor) and not the last chord.  Done here, so the notes kept are
-            # the same notes whatever is left out.
+            # the same notes whatever is left out, but for the martele section's, which do not let a
+            # note left out bring the same note twice running (close_gaps).
             keep = [n.get('plain') or n['start'] >= last_chord
-                    or drops.random() >= np.interp(dens[min(int(n['start']), n_steps - 1)], range(6), DROPOUT) for n in notes[p]]
+                    or drops.random() >= np.interp(dens[min(int(n['start']), n_steps - 1)], range(len(DROPOUT)), DROPOUT) for n in notes[p]]
+            if section == 'martele':
+                moved += close_gaps(notes[p], keep)
+            loud = np.clip(rng.normal(0.85, 0.10, size=len(spans)), 0.6, 1.0)
+            mine = to_rows(p, notes[p], piece, tempo, loud, scale, voice_time, rng, args.rubato_ms)
             total, left_out = total + len(mine), left_out + len(mine) - sum(keep)
             mine = [r for r, k in zip(mine, keep) if k]
             rows.extend(mine)
@@ -971,24 +1093,36 @@ def quartet(version, args, rng):
             else:
                 print(f'    {p:18s} no notes')
     if left_out:
-        print(f'dropouts: {left_out} of {total} notes left out ({left_out / total:.0%})')
+        print(f'dropouts: {left_out} of {total} notes left out ({left_out / total:.0%})'
+              + (f'; {moved} martele notes moved to another note of the chord, not to follow the same note' if moved else ''))
     if not rows:
         raise SystemExit('no notes at all')
     rows.sort(key=lambda r: (r[1], r[6], r[5] * 1200 + r[4]))
     rows = np.array(rows, dtype=float)
     end_beats = float((rows[:, 1] + rows[:, 2]).max())
-    # The ending slows: the tempo holds to the start of the last --ritard_chords sixteenths of the
-    # score, then falls to --ritard_to of itself by the end of the last chord (a Csound t statement).
-    tempo_map = [(0.0, float(tempo))]
+    # The tempo (a Csound t statement).  --tempo_curve: its PLACE FACTOR pairs are places along the
+    # piece, 0 its first beat and 1 the end of its last chord, and the tempo there as a part of
+    # the tempo of the piece, with straight lines between and the first and last factors held
+    # outside them.  The ending slows on top of that: over the last --ritard_chords sixteenths of
+    # the score the tempo falls to --ritard_to of what it would have been.
+    last_beat = n_steps * TPQ
     first = max(0, n_cols - args.ritard_chords)
-    if args.ritard_chords > 0 and args.ritard_to != 1.0:
-        tempo_map += [(piece['col_start'][first] * TPQ, float(tempo)), (n_steps * TPQ, round(tempo * args.ritard_to, 2))]
-        if tempo_map[1][0] == 0.0:
-            del tempo_map[0]
-        print(f'ritard: tempo {tempo} to beat {tempo_map[-2][0]:g} (chord {first} of {n_cols}), slowing to '
-              f'{tempo_map[-1][1]:g} at beat {tempo_map[-1][0]:g}: the last {n_cols - first} chords take '
-              f'{seconds_at(tempo_map[-1][0], tempo_map) - seconds_at(tempo_map[-2][0], tempo_map):.1f} s, not '
-              f'{(tempo_map[-1][0] - tempo_map[-2][0]) * 60.0 / tempo:.1f}')
+    slowing = args.ritard_chords > 0 and args.ritard_to != 1.0
+    curve = [(x * last_beat, f) for x, f in zip(args.tempo_curve[0::2], args.tempo_curve[1::2])] if args.tempo_curve else [(0.0, 1.0)]
+    ritard = [(piece['col_start'][first] * TPQ, 1.0), (last_beat, args.ritard_to)] if slowing else [(0.0, 1.0)]
+    tempo_map = [(b, round(tempo * float(np.interp(b, *zip(*curve)) * np.interp(b, *zip(*ritard))), 2))
+                 for b in sorted({0.0, last_beat} | {float(b) for b, _ in curve + ritard})]
+    while len(tempo_map) > 1 and tempo_map[-1][1] == tempo_map[-2][1]:       # nothing changes after the point before
+        del tempo_map[-1]
+    if args.tempo_curve:
+        print('tempo curve: ' + ', '.join(f'{m:g} at beat {b:g}' for b, m in tempo_map))
+        print('  for the video: --tempo-map "' + ' '.join(f'{b:g} {m:g}' for b, m in tempo_map) + '"')
+    if slowing:
+        there = seconds_at(last_beat, tempo_map) - seconds_at(ritard[0][0], tempo_map)
+        plain = [(b, tempo * float(np.interp(b, *zip(*curve)))) for b, _ in tempo_map] + [(last_beat + 1.0, tempo * curve[-1][1])]
+        print(('ritard: from' if args.tempo_curve else f'ritard: tempo {tempo} to') + f' beat {ritard[0][0]:g} (chord {first} of {n_cols}), slowing to '
+              f'{tempo_map[-1][1]:g} at beat {last_beat:g}: the last {n_cols - first} chords take '
+              f'{there:.1f} s, not {seconds_at(last_beat, plain) - seconds_at(ritard[0][0], plain):.1f}')
     duration = round(seconds_at(end_beats, tempo_map) + TAIL_SECONDS)
     stamp = str(dmu.format_seconds_to_minutes(duration))[3:8]
     if duration >= 3600:
@@ -1021,10 +1155,11 @@ def main(argv=None):
                     help='the players, each once (default: all sixteen): '
                          + ', '.join(f'{k} ({v["section"]})' for k, v in INSTRUMENTS.items()))
     ap.add_argument('--density_level', type=int, default=None,
-                    help='how many play, 0 to 5: 3 is the middle, one or two players in each section; 2 one each; 1 and 0 '
+                    help=f'how many play, 0 to {DENSEST}: 3 is one or two players in each section; 2 one each; 1 and 0 '
                          'one each who leaves out a quarter or a half of the notes at random; 4 two each; 5 two or '
-                         'three each, with everyone in a tenth of the time (PLAYING, DROPOUT, TUTTI at the top of the '
-                         'program).  Default: it wanders slowly over the piece')
+                         'three each, with everyone in a tenth of the time; 6 three or four each, with everyone in a '
+                         'quarter of the time; 7 all sixteen all the time (PLAYING, DROPOUT, TUTTI at the top of the '
+                         'program).  Default: it wanders slowly over the piece, between 0 and 5')
     ap.add_argument('--complexity_factor', '--complexity-factor', nargs='+', type=int, choices=range(6), metavar='LEVEL',
                     help='how much is done to the chorale over the first statement of the chaconne section (the first '
                          '--chaconne_section, before its copies; without one, the whole piece), e.g. '
@@ -1049,9 +1184,14 @@ def main(argv=None):
     ap.add_argument('--pattern_change', '--pattern-change', type=float, default=1.0, metavar='PART',
                     help='how often the percussion, bass and martele sections take a new pattern (figures, rhythm, bursts): '
                          'the part of their changes of players at which they do.  1: at every one; 0.5: at every second one, '
-                         'so a pattern lasts twice as long; 0.25: every fourth.  The chords last as long as they '
+                         'so a pattern lasts twice as long; 0.25: every fourth.  The notes of the martele bursts are '
+                         'new at every one all the same: it is their rhythm that is kept.  The chords last as long as they '
                          'would without it and the players change as often, but who plays when is drawn differently '
                          '(default: %(default)s)')
+    ap.add_argument('--martele_density', '--martele-density', type=float, default=1.0, metavar='PART',
+                    help='how much of the martele section is heard: the part of its bursts that are played, the others '
+                         'silence.  1: all of them; 0.25: one of every four, a background.  It plays them all where it is '
+                         'the only section playing.  Nothing else in the piece changes with it (default: %(default)s)')
     ap.add_argument('--restart_at', '--restart-at', choices=['phrase', 'measure', 'chord'], default='phrase',
                     help='where the arpeggio figures and the martele bursts start again from their first note.  phrase: '
                          'at each phrase of the chorale (after a fermata in the soprano), running straight through the '
@@ -1066,8 +1206,14 @@ def main(argv=None):
                     help='the ending slows down over the last N sixteenths of the score (32 is two bars of 4/4); 0: no slowing (default: %(default)s)')
     ap.add_argument('--ritard_to', type=float, default=0.5, metavar='X',
                     help='the tempo at the end of the last chord, as a part of the tempo of the piece')
+    ap.add_argument('--tempo_curve', '--tempo-curve', nargs='+', type=float, metavar='PLACE FACTOR',
+                    help='the tempo along the piece: pairs of a place (0 the start, 1 the end, 0.75 three quarters of the '
+                         'way through, counted in beats) and the tempo there as a part of the tempo of the piece, with '
+                         'straight lines between, e.g. --tempo_curve 0.6 1 0.72 0.7 0.8 1.3 0.92 1: steady, slowing to '
+                         '0.7 at 0.72, up to 1.3 at 0.8, back to the tempo by 0.92.  The ritard comes on top of it '
+                         '(default: one tempo all through)')
     ap.add_argument('--shape_depth', type=float, default=1.0, metavar='X',
-                    help='how far the loudness shapes of the arpeggios and the martele repeats move (SHAPES): 1 as set at '
+                    help='how far the loudness shapes of the arpeggios and the martele bursts move (SHAPES): 1 as set at '
                          'the top of the program, 0.5 half as many dB, 0 not at all, 1.5 half as much again (default: %(default)s)')
     ap.add_argument('--seed', type=int, default=None, help='make the same piece again (default: a new one each run; the seed is printed)')
     ap.add_argument('--rubato_ms', type=float, default=8.0, help='each onset up to this many ms late')
@@ -1086,9 +1232,9 @@ def main(argv=None):
                          'several allowed, e.g. --chaconne_insert_after 35')
     ap.add_argument('--chaconne_repeats', '--chaconne-repeats', type=int, metavar='N', action=ChaconneOption,
                     help='copies of the section back to back at each --chaconne_insert_after (default: 1)')
-    ap.add_argument('--chaconne_density', '--chaconne-density', nargs='+', type=int, choices=range(6), metavar='LEVEL',
+    ap.add_argument('--chaconne_density', '--chaconne-density', nargs='+', type=int, choices=range(DENSEST + 1), metavar='LEVEL',
                     action=ChaconneOption,
-                    help='density level 0-5 for each copy of the section in order, e.g. --chaconne_density 1 5 2 4 '
+                    help=f'density level 0-{DENSEST} for each copy of the section in order, e.g. --chaconne_density 1 5 2 4 '
                          'with --chaconne_repeats 4 (cycled if fewer are given); the first time through and the '
                          'rest of the piece stay at --density_level, or wander without one')
     ap.add_argument('--hold_rests', action='store_true', help='hold a voice through its rests')
@@ -1115,8 +1261,15 @@ def main(argv=None):
             ap.error('--chaconne_repeats must be at least 1')
     if args.ritard_chords < 0 or not 0.1 <= args.ritard_to <= 1.0:
         ap.error('--ritard_chords must be 0 or more and --ritard_to between 0.1 and 1')
+    if args.tempo_curve:
+        places, factors = args.tempo_curve[0::2], args.tempo_curve[1::2]
+        if (len(places) != len(factors) or any(not 0.0 <= x <= 1.0 for x in places) or any(not 0.25 <= f <= 4.0 for f in factors)
+                or any(b <= a for a, b in zip(places[:-1], places[1:]))):
+            ap.error('--tempo_curve: PLACE FACTOR pairs, the places from 0 to 1 and each after the one before, the factors from 0.25 to 4')
     if not 0.0 < args.pattern_change <= 1.0:
         ap.error('--pattern_change must be more than 0 and no more than 1')
+    if not 0.0 <= args.martele_density <= 1.0:
+        ap.error('--martele_density must be between 0 and 1')
     if len(set(args.players)) < len(args.players):
         ap.error('--players: each instrument once')
     for option, named in (('--join_order', args.join_order), ('--ending_drop_order', args.ending_drop_order)):
