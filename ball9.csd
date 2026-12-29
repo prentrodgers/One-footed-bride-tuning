@@ -104,8 +104,9 @@
  ; print p10, i10 
  kamp_l oscil iamp, 1/p3, i9 ; create an envelope from a function table for left channel 
  kamp_r oscil iamp, 1/p3, i12 ; create an envelope from a function table for right channel 
- kpan_l tablei p8/16, 4, 1,0,1 ; pan with a sine wave using f table #4 - 2st value is reduced to max 1, normalized 
- kpan_r tablei 1.0 - p8/16, 4, 1,0,1 ; inverse of kpan_l 
+ iPan = (p8 > 15.99 ? 15.99 : (p8 < 0.01 ? 0.01 : p8)) ; 28 Dec 2026: pan 16 (and 0) read the end of table 4, where csound 7 returns 0 for both channels: a silent player. Keep the pan inside the table
+ kpan_l tablei iPan/16, 4, 1,0,1 ; pan with a sine wave using f table #4 - 2st value is reduced to max 1, normalized 
+ kpan_r tablei 1.0 - iPan/16, 4, 1,0,1 ; inverse of kpan_l 
  ibasno table iFtable-(3+iSampWaveTable), 1 + iSampWaveTable ; get midi note number the sample was recorded at 
  icent table iFtable-(3+iSampWaveTable), 2 + iSampWaveTable ; get cents to flatten each note 
  iloop table iFtable-(3+iSampWaveTable), 3 + iSampWaveTable ; get loop or not 
