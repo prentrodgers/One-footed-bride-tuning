@@ -539,7 +539,7 @@ SHARE_DEFAULT=0
 [ "$RECITAL" = 1 ] && [ "$(basename "$SCRIPT")" = concert_stage.py ] && SHARE_DEFAULT=1
 SHARE=${SHARE:-$SHARE_DEFAULT}; SHARE_BLOCK=${SHARE_BLOCK:-30}; CLAIM=()
 if [ "$SHARE" = 1 ]; then
-  [ "$(basename "$SCRIPT")" = concert_stage.py ] || { echo "SHARE=1 needs SCRIPT=concert_stage.py" >&2; exit 2; }
+  case "$(basename "$SCRIPT")" in concert_stage.py|plush_walk.py|plush_coaster.py) ;; *) echo "SHARE=1 needs SCRIPT=concert_stage.py, plush_walk.py or plush_coaster.py (--claim-block)" >&2; exit 2;; esac
   [[ "$SHARE_BLOCK" =~ ^[1-9][0-9]*$ ]] || { echo "SHARE_BLOCK must be a whole number of frames" >&2; exit 2; }
   CLAIM=(--claim-block "$SHARE_BLOCK")
   if [ -n "$ONLY" ]; then

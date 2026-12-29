@@ -95,3 +95,5 @@ Brandenburg_People.blend
 select_best.txt
 select_score.txt
 select_p90.txt
+/frames_plush_*/
+/plush_*.tracks.npz
